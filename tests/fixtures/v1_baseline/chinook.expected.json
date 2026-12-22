@@ -1,0 +1,108 @@
+{
+  "pointers": {
+    "report": "chinook.Report",
+    "semantic_model": "../chinook.SemanticModel"
+  },
+  "pages": [
+    {
+      "id": "page_1_overview_1",
+      "visuals": {
+        "viz_average_tracks_per_invoice_card": {
+          "type": "cardVisual",
+          "roles": {
+            "Data": [
+              "Measure:data.Average Tracks per Invoice"
+            ]
+          },
+          "all_references": [
+            "Measure:data.Average Tracks per Invoice"
+          ]
+        },
+        "viz_total_revenue_card": {
+          "type": "cardVisual",
+          "roles": {
+            "Data": [
+              "Measure:data.Total Revenue"
+            ]
+          },
+          "all_references": [
+            "Measure:data.Total Revenue"
+          ]
+        }
+      }
+    },
+    {
+      "id": "page_2_overview_2",
+      "visuals": {
+        "viz_monthly_revenue_trend_linechart": {
+          "type": "lineChart",
+          "roles": {
+            "Category": [
+              "Column:data.InvoiceDate"
+            ],
+            "Y": [
+              "Measure:data.Monthly Revenue Trend"
+            ]
+          },
+          "all_references": [
+            "Column:data.InvoiceDate",
+            "Measure:data.Monthly Revenue Trend"
+          ]
+        },
+        "viz_revenue_by_country_barchart": {
+          "type": "clusteredColumnChart",
+          "roles": {
+            "Category": [
+              "Column:data.BillingCountry"
+            ],
+            "Y": [
+              "Measure:data.Revenue by Country"
+            ]
+          },
+          "all_references": [
+            "Column:data.BillingCountry",
+            "Measure:data.Revenue by Country"
+          ]
+        },
+        "viz_top_artists_by_revenue_barchart": {
+          "type": "clusteredColumnChart",
+          "roles": {
+            "Category": [
+              "Column:data.primary_artist"
+            ],
+            "Y": [
+              "Measure:data.Top Artists by Revenue"
+            ]
+          },
+          "all_references": [
+            "Column:data.primary_artist",
+            "Measure:data.Top Artists by Revenue"
+          ]
+        }
+      }
+    }
+  ],
+  "measures": {
+    "Total Revenue": "SUM('data'[Total])",
+    "Revenue by Country": "SUM('data'[Total])",
+    "Monthly Revenue Trend": "SUM('data'[Total])",
+    "Average Tracks per Invoice": "AVERAGE('data'[distinct_tracks_purchased])",
+    "Top Artists by Revenue": "SUM('data'[Total])"
+  },
+  "columns": {
+    "InvoiceId": "int64",
+    "CustomerId": "int64",
+    "InvoiceDate": "string",
+    "BillingAddress": "string",
+    "BillingCity": "string",
+    "BillingState": "string",
+    "BillingCountry": "string",
+    "BillingPostalCode": "string",
+    "Total": "decimal",
+    "track_count": "int64",
+    "distinct_artists_purchased": "int64",
+    "distinct_tracks_purchased": "int64",
+    "primary_artist": "string"
+  },
+  "source_file": "chinook.csv"
+}

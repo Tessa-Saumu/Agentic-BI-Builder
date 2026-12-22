@@ -1,0 +1,276 @@
+{
+  "profile": {
+    "source_path": "data/raw/online_retail.csv",
+    "source_table": null,
+    "row_count": 541909,
+    "column_count": 8,
+    "is_single_row": false,
+    "columns": {
+      "InvoiceNo": {
+        "inferred_dtype": "string",
+        "null_count": 0,
+        "null_rate": 0.0,
+        "distinct_count": 25900,
+        "min_value": null,
+        "max_value": null,
+        "sample_values": [
+          "536365",
+          "536365",
+          "536365",
+          "536365",
+          "536365"
+        ],
+        "is_all_null": false
+      },
+      "StockCode": {
+        "inferred_dtype": "string",
+        "null_count": 0,
+        "null_rate": 0.0,
+        "distinct_count": 4070,
+        "min_value": null,
+        "max_value": null,
+        "sample_values": [
+          "85123A",
+          "71053",
+          "84406B",
+          "84029G",
+          "84029E"
+        ],
+        "is_all_null": false
+      },
+      "Description": {
+        "inferred_dtype": "string",
+        "null_count": 1454,
+        "null_rate": 0.002683,
+        "distinct_count": 4223,
+        "min_value": null,
+        "max_value": null,
+        "sample_values": [
+          "WHITE HANGING HEART T-LIGHT HOLDER",
+          "WHITE METAL LANTERN",
+          "CREAM CUPID HEARTS COAT HANGER",
+          "KNITTED UNION FLAG HOT WATER BOTTLE",
+          "RED WOOLLY HOTTIE WHITE HEART."
+        ],
+        "is_all_null": false
+      },
+      "Quantity": {
+        "inferred_dtype": "integer",
+        "null_count": 0,
+        "null_rate": 0.0,
+        "distinct_count": 722,
+        "min_value": -80995,
+        "max_value": 80995,
+        "sample_values": [
+          6,
+          6,
+          8,
+          6,
+          6
+        ],
+        "is_all_null": false
+      },
+      "InvoiceDate": {
+        "inferred_dtype": "string",
+        "null_count": 0,
+        "null_rate": 0.0,
+        "distinct_count": 23260,
+        "min_value": null,
+        "max_value": null,
+        "sample_values": [
+          "2010-12-01 08:26:00",
+          "2010-12-01 08:26:00",
+          "2010-12-01 08:26:00",
+          "2010-12-01 08:26:00",
+          "2010-12-01 08:26:00"
+        ],
+        "is_all_null": false
+      },
+      "UnitPrice": {
+        "inferred_dtype": "float",
+        "null_count": 0,
+        "null_rate": 0.0,
+        "distinct_count": 1630,
+        "min_value": -11062.06,
+        "max_value": 38970.0,
+        "sample_values": [
+          2.55,
+          3.39,
+          2.75,
+          3.39,
+          3.39
+        ],
+        "is_all_null": false
+      },
+      "CustomerID": {
+        "inferred_dtype": "float",
+        "null_count": 135080,
+        "null_rate": 0.249267,
+        "distinct_count": 4372,
+        "min_value": 12346.0,
+        "max_value": 18287.0,
+        "sample_values": [
+          17850.0,
+          17850.0,
+          17850.0,
+          17850.0,
+          17850.0
+        ],
+        "is_all_null": false
+      },
+      "Country": {
+        "inferred_dtype": "string",
+        "null_count": 0,
+        "null_rate": 0.0,
+        "distinct_count": 38,
+        "min_value": null,
+        "max_value": null,
+        "sample_values": [
+          "United Kingdom",
+          "United Kingdom",
+          "United Kingdom",
+          "United Kingdom",
+          "United Kingdom"
+        ],
+        "is_all_null": false
+      }
+    }
+  },
+  "query_results": [
+    {
+      "kpi_name": "Total Revenue",
+      "sql_query": "SELECT SUM(Quantity * UnitPrice) AS total_revenue FROM data",
+      "status": "pass",
+      "row_count": 1,
+      "columns": [
+        "total_revenue"
+      ],
+      "result_rows": [
+        {
+          "total_revenue": 9747747.93400317
+        }
+      ],
+      "error_message": null
+    },
+    {
+      "kpi_name": "Revenue by Country",
+      "sql_query": "SELECT Country, SUM(Quantity * UnitPrice) AS revenue FROM data GROUP BY Country ORDER BY revenue DESC",
+      "status": "pass",
+      "row_count": 38,
+      "columns": [
+        "Country",
+        "revenue"
+      ],
+      "result_rows": [
+        {
+          "Country": "United Kingdom",
+          "revenue": 8187806.364001113
+        },
+        {
+          "Country": "Netherlands",
+          "revenue": 284661.54000000015
+        },
+        {
+          "Country": "EIRE",
+          "revenue": 263276.81999999826
+        },
+        {
+          "Country": "Germany",
+          "revenue": 221698.20999999862
+        },
+        {
+          "Country": "France",
+          "revenue": 197403.90000000002
+        }
+      ],
+      "error_message": null
+    },
+    {
+      "kpi_name": "Monthly Revenue Trend",
+      "sql_query": "SELECT strftime('%Y-%m', InvoiceDate) AS month, SUM(Quantity * UnitPrice) AS revenue FROM data GROUP BY month ORDER BY month",
+      "status": "pass",
+      "row_count": 13,
+      "columns": [
+        "month",
+        "revenue"
+      ],
+      "result_rows": [
+        {
+          "month": "2010-12",
+          "revenue": 748957.0199999774
+        },
+        {
+          "month": "2011-01",
+          "revenue": 560000.2600000234
+        },
+        {
+          "month": "2011-02",
+          "revenue": 498062.6500000268
+        },
+        {
+          "month": "2011-03",
+          "revenue": 683267.0800000189
+        },
+        {
+          "month": "2011-04",
+          "revenue": 493207.1210000249
+        }
+      ],
+      "error_message": null
+    },
+    {
+      "kpi_name": "Average Order Value (AOV)",
+      "sql_query": "SELECT SUM(Quantity * UnitPrice) / COUNT(DISTINCT InvoiceNo) AS average_order_value FROM data",
+      "status": "pass",
+      "row_count": 1,
+      "columns": [
+        "average_order_value"
+      ],
+      "result_rows": [
+        {
+          "average_order_value": 376.3609240927865
+        }
+      ],
+      "error_message": null
+    },
+    {
+      "kpi_name": "Top 10 Products by Revenue",
+      "sql_query": "SELECT StockCode, Description, SUM(Quantity * UnitPrice) AS revenue FROM data GROUP BY StockCode, Description ORDER BY revenue DESC LIMIT 10",
+      "status": "pass",
+      "row_count": 10,
+      "columns": [
+        "StockCode",
+        "Description",
+        "revenue"
+      ],
+      "result_rows": [
+        {
+          "StockCode": "DOT",
+          "Description": "DOTCOM POSTAGE",
+          "revenue": 206245.48000000019
+        },
+        {
+          "StockCode": "22423",
+          "Description": "REGENCY CAKESTAND 3 TIER",
+          "revenue": 164762.19
+        },
+        {
+          "StockCode": "47566",
+          "Description": "PARTY BUNTING",
+          "revenue": 98302.98000000048
+        },
+        {
+          "StockCode": "85123A",
+          "Description": "WHITE HANGING HEART T-LIGHT HOLDER",
+          "revenue": 97715.9899999986
+        },
+        {
+          "StockCode": "85099B",
+          "Description": "JUMBO BAG RED RETROSPOT",
+          "revenue": 92356.03000000204
+        }
+      ],
+      "error_message": null
+    }
+  ]
+}

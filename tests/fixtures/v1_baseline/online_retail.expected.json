@@ -1,0 +1,101 @@
+{
+  "pointers": {
+    "report": "online_retail.Report",
+    "semantic_model": "../online_retail.SemanticModel"
+  },
+  "pages": [
+    {
+      "id": "page_1_overview_1",
+      "visuals": {
+        "viz_average_order_value_aov_card": {
+          "type": "cardVisual",
+          "roles": {
+            "Data": [
+              "Measure:data.Average Order Value (AOV)"
+            ]
+          },
+          "all_references": [
+            "Measure:data.Average Order Value (AOV)"
+          ]
+        },
+        "viz_total_revenue_card": {
+          "type": "cardVisual",
+          "roles": {
+            "Data": [
+              "Measure:data.Total Revenue"
+            ]
+          },
+          "all_references": [
+            "Measure:data.Total Revenue"
+          ]
+        }
+      }
+    },
+    {
+      "id": "page_2_overview_2",
+      "visuals": {
+        "viz_monthly_revenue_trend_linechart": {
+          "type": "lineChart",
+          "roles": {
+            "Category": [
+              "Column:data.InvoiceDate"
+            ],
+            "Y": [
+              "Measure:data.Monthly Revenue Trend"
+            ]
+          },
+          "all_references": [
+            "Column:data.InvoiceDate",
+            "Measure:data.Monthly Revenue Trend"
+          ]
+        },
+        "viz_revenue_by_country_barchart": {
+          "type": "clusteredColumnChart",
+          "roles": {
+            "Category": [
+              "Column:data.Country"
+            ],
+            "Y": [
+              "Measure:data.Revenue by Country"
+            ]
+          },
+          "all_references": [
+            "Column:data.Country",
+            "Measure:data.Revenue by Country"
+          ]
+        },
+        "viz_top_10_products_by_revenue_table": {
+          "type": "tableEx",
+          "roles": {
+            "Values": [
+              "Column:data.StockCode",
+              "Measure:data.Top 10 Products by Revenue"
+            ]
+          },
+          "all_references": [
+            "Column:data.StockCode",
+            "Measure:data.Top 10 Products by Revenue"
+          ]
+        }
+      }
+    }
+  ],
+  "measures": {
+    "Total Revenue": "SUMX('data', 'data'[Quantity] * 'data'[UnitPrice])",
+    "Revenue by Country": "SUMX('data', 'data'[Quantity] * 'data'[UnitPrice])",
+    "Monthly Revenue Trend": "SUMX('data', 'data'[Quantity] * 'data'[UnitPrice])",
+    "Average Order Value (AOV)": "DIVIDE(SUMX('data', 'data'[Quantity] * 'data'[UnitPrice]), DISTINCTCOUNT('data'[InvoiceNo]))",
+    "Top 10 Products by Revenue": "SUMX('data', 'data'[Quantity] * 'data'[UnitPrice])"
+  },
+  "columns": {
+    "InvoiceNo": "string",
+    "StockCode": "string",
+    "Description": "string",
+    "Quantity": "int64",
+    "InvoiceDate": "string",
+    "UnitPrice": "decimal",
+    "CustomerID": "decimal",
+    "Country": "string"
+  },
+  "source_file": "online_retail.csv"
+}

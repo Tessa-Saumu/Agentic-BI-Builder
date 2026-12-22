@@ -1,0 +1,139 @@
+{
+  "pointers": {
+    "report": "hr_analytics.Report",
+    "semantic_model": "../hr_analytics.SemanticModel"
+  },
+  "pages": [
+    {
+      "id": "page_1_overall_employee_attrition_rate",
+      "visuals": {
+        "viz_overall_employee_attrition_rate_card": {
+          "type": "cardVisual",
+          "roles": {
+            "Data": [
+              "Measure:data.Overall Employee Attrition Rate"
+            ]
+          },
+          "all_references": [
+            "Measure:data.Overall Employee Attrition Rate"
+          ]
+        }
+      }
+    },
+    {
+      "id": "page_2_overview_2",
+      "visuals": {
+        "viz_attrition_rate_by_department_barchart": {
+          "type": "clusteredColumnChart",
+          "roles": {
+            "Category": [
+              "Column:data.Department"
+            ],
+            "Y": [
+              "Measure:data.Attrition Rate by Department"
+            ]
+          },
+          "all_references": [
+            "Column:data.Department",
+            "Measure:data.Attrition Rate by Department"
+          ]
+        },
+        "viz_average_job_satisfaction_by_job_role_barchart": {
+          "type": "clusteredColumnChart",
+          "roles": {
+            "Category": [
+              "Column:data.JobRole"
+            ],
+            "Y": [
+              "Measure:data.Average Job Satisfaction by Job Role"
+            ]
+          },
+          "all_references": [
+            "Column:data.JobRole",
+            "Measure:data.Average Job Satisfaction by Job Role"
+          ]
+        }
+      }
+    },
+    {
+      "id": "page_3_overview_3",
+      "visuals": {
+        "viz_monthly_income_vs_years_at_company_linechart": {
+          "type": "lineChart",
+          "roles": {
+            "Category": [
+              "Column:data.YearsAtCompany"
+            ],
+            "Y": [
+              "Measure:data.Monthly Income vs. Years at Company"
+            ]
+          },
+          "all_references": [
+            "Column:data.YearsAtCompany",
+            "Measure:data.Monthly Income vs. Years at Company"
+          ]
+        },
+        "viz_work_life_balance_by_overtime_status_barchart": {
+          "type": "clusteredColumnChart",
+          "roles": {
+            "Category": [
+              "Column:data.OverTime"
+            ],
+            "Y": [
+              "Measure:data.Work-Life Balance by Overtime Status"
+            ]
+          },
+          "all_references": [
+            "Column:data.OverTime",
+            "Measure:data.Work-Life Balance by Overtime Status"
+          ]
+        }
+      }
+    }
+  ],
+  "measures": {
+    "Attrition Rate by Department": "DIVIDE(COUNTROWS(FILTER('data', 'data'[Attrition] = \"Yes\")), COUNTROWS('data')) * 100",
+    "Average Job Satisfaction by Job Role": "AVERAGE('data'[JobSatisfaction])",
+    "Monthly Income vs. Years at Company": "AVERAGE('data'[MonthlyIncome])",
+    "Work-Life Balance by Overtime Status": "AVERAGE('data'[WorkLifeBalance])",
+    "Overall Employee Attrition Rate": "DIVIDE(COUNTROWS(FILTER('data', 'data'[Attrition] = \"Yes\")), COUNTROWS('data')) * 100"
+  },
+  "columns": {
+    "Age": "int64",
+    "Attrition": "string",
+    "BusinessTravel": "string",
+    "DailyRate": "int64",
+    "Department": "string",
+    "DistanceFromHome": "int64",
+    "Education": "int64",
+    "EducationField": "string",
+    "EmployeeCount": "int64",
+    "EmployeeNumber": "int64",
+    "EnvironmentSatisfaction": "int64",
+    "Gender": "string",
+    "HourlyRate": "int64",
+    "JobInvolvement": "int64",
+    "JobLevel": "int64",
+    "JobRole": "string",
+    "JobSatisfaction": "int64",
+    "MaritalStatus": "string",
+    "MonthlyIncome": "int64",
+    "MonthlyRate": "int64",
+    "NumCompaniesWorked": "int64",
+    "Over18": "string",
+    "OverTime": "string",
+    "PercentSalaryHike": "int64",
+    "PerformanceRating": "int64",
+    "RelationshipSatisfaction": "int64",
+    "StandardHours": "int64",
+    "StockOptionLevel": "int64",
+    "TotalWorkingYears": "int64",
+    "TrainingTimesLastYear": "int64",
+    "WorkLifeBalance": "int64",
+    "YearsAtCompany": "int64",
+    "YearsInCurrentRole": "int64",
+    "YearsSinceLastPromotion": "int64",
+    "YearsWithCurrManager": "int64"
+  },
+  "source_file": "hr_analytics.csv"
+}
