@@ -18,22 +18,53 @@ export function render(view) {
         el("p", {}, m.label));
     }
   } else if (spec.type !== "table") {
-    for (const measure of spec.measures) parts.push(chart(spec, shown, at, measure));
+    const cohorts = spec.measures.filter((m) => m.column.includes("__"));
+    if (cohorts.length) parts.push(chart(...wide(spec, shown, at, cohorts)));
+    else for (const measure of spec.measures) parts.push(chart(spec, shown, at, measure));
   }
   if (shown.length < total) {
     parts.push(el("p", { id: "reduction" },
       `Showing the first ${shown.length} of ${total} rows. Calculations use all rows.`));
   }
   if (total && spec.type !== "kpi") parts.push(table(spec, shown, at));
+  parts.push(...insights(view));
   return parts;
 }
 
+function insights(view) {
+  const list = (id, title, items) => (items.length
+    ? [el("section", { id }, el("h2", {}, title), el("ul", {}, ...items.map((i) => el("li", {}, i))))]
+    : []);
+  const runs = view.details.tool_runs || [];
+  return [
+    ...list("interpretation", "Interpretation", runs.flatMap((r) => r.interpretation)),
+    ...list("statistics", "Statistics", view.spec.statistics.map((s) => `${s.name}: ${text(s.value)}`)),
+    ...list("anomalies", "Anomalies", view.spec.annotations.map((a) => a.label)),
+    ...list("warnings", "Warnings", runs.flatMap((r) => r.warnings)),
+  ];
+}
+
 function table(spec, rows, at) {
-  const bound = [...spec.dimensions, ...(spec.series ? [spec.series] : []), ...spec.measures];
+  const differences = ["absolute_change", "relative_change", "status"]
+    .filter((c) => at(c) >= 0 && !spec.measures.some((m) => m.column === c)
+      && !spec.dimensions.some((d) => d.column === c))
+    .map((column) => ({ column, label: column.replace("_", " ") }));
+  const bound = [...spec.dimensions, ...(spec.series ? [spec.series] : []), ...spec.measures,
+    ...differences];
   return el("div", { class: "scroll", tabindex: "0" }, el("table", {},
     el("thead", {}, el("tr", {}, ...bound.map((b) => el("th", { scope: "col" }, b.label)))),
     el("tbody", {}, ...rows.map((row) =>
       el("tr", {}, ...bound.map((b) => el("td", {}, text(row[at(b.column)]))))))));
+}
+
+// Turns one column per cohort into one series column, so the cohorts share axes.
+function wide(spec, rows, at, cohorts) {
+  const x = spec.dimensions[0].column;
+  const long = rows.flatMap((r) => cohorts.map((m) =>
+    [r[at(x)], m.column.split("__")[1], r[at(m.column)]]));
+  const columns = [x, "cohort", "value"];
+  return [{ ...spec, series: { column: "cohort" } }, long, (c) => columns.indexOf(c),
+    { column: "value", label: cohorts.map((m) => m.label).join(" vs ") }];
 }
 
 function chart(spec, rows, at, measure) {
@@ -53,6 +84,12 @@ function chart(spec, rows, at, measure) {
       const value = row[y];
       if (value === null) { pen = "M"; continue; }
       const index = xs.indexOf(row[x]);
+      const flagged = spec.annotations.some((a) => a.kind === "anomaly" && a.at === row[x]
+        && (series < 0 || a.series === key));
+      if (flagged) {
+        marks.push(svg("circle", { class: "anomaly", cx: LEFT + slot * (index + 0.5),
+          cy: height(value), r: 7, fill: "none", stroke: "#a11212", "stroke-width": 2 }));
+      }
       const label = svg("title", {}, `${text(row[x])}${key === null ? "" : ` / ${key}`}: ${value}`);
       if (spec.type === "bar") {
         const width = (slot * 0.8) / keys.length;

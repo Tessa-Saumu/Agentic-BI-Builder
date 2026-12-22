@@ -55,3 +55,8 @@
 | 2026-12-22 | #27 | Percentage change needs a positive prior value; zero and negative priors get a status | A ratio against them misleads |
 | 2026-12-22 | #27 | Missing values and periods are reported; zero filling only with missing_policy="zero" | Never invent data by default |
 | 2026-12-22 | #27 | No change is computed across a missing period | It would not be a per-period change |
+| 2026-12-22 | #30 | Tool provenance is a frozen `ToolRun` tuple with JSON strings, defaulting to empty | Older stored analyses still load and the payload stays immutable |
+| 2026-12-22 | #30 | Comparison stores one wide result; cohort result files are deleted and their SQL kept | One child, one result, full provenance |
+| 2026-12-22 | #30 | Comparison, trend and anomaly drop the inherited sort and row limit | Tools need complete data in key order |
+| 2026-12-22 | #30 | Trend and anomaly require one bucketed date or numeric dimension | Order is otherwise undefined |
+| 2026-12-22 | #30 | Interpretation text is templated from tool statistics | Deterministic and testable, no model call |

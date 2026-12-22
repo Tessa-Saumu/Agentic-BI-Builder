@@ -19,9 +19,12 @@ def keyword_caller(system_prompt: str, user_content: str) -> Intent:
     fields = [c["field"] for c in json.loads(data.removeprefix("<data>\n"))["schema"]]
     words = set(re.findall(r"\w+", request.lower()))
     operations = []
+    compare = "compare" in words
     country = next((f for f in fields if "country" in f.lower()), None)
     for key, value in _COUNTRIES.items():
-        if key in words and country:
+        if key in words and country and compare:
+            operations.append(_operation("set_comparison", field=country, values=[value]))
+        elif key in words and country:
             operations.append(_operation("set_filter", field=country, operator="eq",
                                          values=[value]))
     if "per order" in request.lower():
@@ -32,7 +35,7 @@ def keyword_caller(system_prompt: str, user_content: str) -> Intent:
         if chart in words:
             operations.append(_operation("set_chart", chart=chart))
     for mode in ("trend", "anomaly"):
-        if mode in words:
+        if mode in words or (mode == "anomaly" and "anomalies" in words):
             operations.append(_operation("set_mode", mode=mode))
     return Intent(outcome="operations" if operations else "clarification",
                   message=None if operations else "What would you like to change?",

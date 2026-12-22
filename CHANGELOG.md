@@ -80,3 +80,9 @@
 
 ### #27 Trend analysis tool
 - Added `analysis_tools/trend.py`: per-series least-squares slope over elapsed time, per-period changes with explicit statuses, chart bindings and supporting rows. Not wired into the graph (#30).
+
+### #30 Analytical integration
+- Comparison, trend and anomaly follow-ups now run in the exploration graph through `exploration/tools.py`.
+- Each child stores tool name, method, version, parameters, result, warnings, interpretation and every executed query (`Analysis.tool_runs`).
+- The workspace draws cohort series with a legend, anomaly markers, a difference table, statistics, interpretation and warnings.
+- The keyword test interpreter understands "show the trend", "find anomalies" and "compare with Germany".
