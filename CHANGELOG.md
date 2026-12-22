@@ -33,3 +33,8 @@
 - Added strict, lossless CSV ingestion with retained source, fingerprint, profile (reusing the v1 profiler) and a per-session SQLite data source.
 - Added full result storage with checksum and source verification, paged reads and a separate bounded preview.
 - Added `tests/test_exploration_ingestion.py` and `tests/test_exploration_results.py`.
+
+### #20 Shared visualization specification
+
+- Added `exploration/visualization.py`: a validated, library-independent spec for kpi, line, bar and table with deterministic builder and explicit display reduction.
+- Added `VisualizationError` and `tests/test_visualization_spec.py`.

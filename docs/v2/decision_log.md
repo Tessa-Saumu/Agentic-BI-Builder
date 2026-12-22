@@ -21,3 +21,6 @@
 | 2026-12-22 | #19 | One dataset per session; `DatasetState` keeps a table tuple | #34 adds several CSVs |
 | 2026-12-22 | #19 | Store results as JSON lines files with a SHA-256 checksum | Complete ordered rows with a simple integrity check |
 | 2026-12-22 | #19 | No chart sampling | Nothing needs it yet; calculations always read full rows |
+| 2026-12-22 | #20 | Store the spec as JSON inside `VisualizationRef` | Keeps the payload immutable and avoids an import cycle |
+| 2026-12-22 | #20 | Name metric result columns by metric id | Bindings stay stable when labels change |
+| 2026-12-22 | #20 | Display reduction takes the first rows and records both counts | Deterministic and visible; calculations use all rows |
