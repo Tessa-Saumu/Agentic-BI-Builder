@@ -45,6 +45,10 @@ class VisualizationError(ExplorationError):
     """The specification does not fit the result it is bound to."""
 
 
+class ProviderUnavailable(ExplorationError):
+    """The language model could not be reached; provider text is never included."""
+
+
 class QueryError(ExplorationError):
     """The query produced no result."""
 

@@ -239,3 +239,59 @@ def test_saved_panel_orders_selects_exports_and_unpins(page, server, tmp_path):
     panel.get_by_role("button", name="Remove First").click()
     panel.get_by_label("Export First").wait_for(state="detached")
     assert len(repo.get_session(sid).analyses) >= 3
+
+
+def test_redraw_during_a_click_does_not_swallow_it(page, server, tmp_path):
+    upload(page, tmp_path)
+    expect(current(page)).to_be_visible()
+    held = []
+    page.route("**/select", lambda route: held.append(route))
+    buttons = page.locator("#tree button")
+    buttons.nth(1).click()
+    target = buttons.nth(0)
+    title = target.inner_text()
+    box = target.bounding_box()
+    page.mouse.move(box["x"] + 5, box["y"] + 5)
+    page.mouse.down()
+    with page.expect_response("**/select"):
+        held[0].continue_()
+    page.wait_for_timeout(200)  # let the response redraw
+    page.unroute("**/select")
+    page.mouse.up()
+    expect(page.locator("h1")).to_have_text(title)
+
+
+def test_failed_follow_up_offers_retry_with_a_new_request(page, tmp_path):
+    upload(page, tmp_path)
+    expect(current(page)).to_be_visible()
+    sent, held = [], []
+
+    def hold(route):
+        sent.append(route.request.post_data_json["request_id"])
+        held.append(route)
+
+    page.route("**/transitions", hold)
+    page.fill("#message", "by region")
+    page.click("#ask button")
+    expect(page.locator("#messages li")).to_contain_text("running (")
+    expect(page.locator("#ask button")).to_be_disabled()
+    held[0].fulfill(status=500, json={"error": {"message": "The operation failed."}})
+    page.click("#messages button >> text=Retry")
+    expect(page.locator("#messages li")).to_contain_text("running (")
+    page.wait_for_timeout(100)
+    held[1].continue_()
+    expect(page.locator("#messages li")).not_to_contain_text("running")
+    assert len(set(sent)) == 2
+
+
+def test_export_cannot_be_submitted_twice_while_running(page, tmp_path):
+    upload(page, tmp_path)
+    page.click("button:text-is('Pin')")
+    page.check("#saved input[type=checkbox]")
+    held = []
+    page.route("**/exports", lambda route: held.append(route))
+    page.click("#export button")
+    expect(page.locator("#export button")).to_be_disabled()
+    held[0].continue_()
+    expect(page.locator("#export button")).to_be_enabled()
+    assert len(held) == 1

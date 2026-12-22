@@ -1,14 +1,17 @@
 """Background jobs with stable status shapes, idempotent per session and request id."""
 from __future__ import annotations
 
+import json
 import logging
 import threading
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
 from exploration.contracts import JobError, JobStatus
 from exploration.errors import Conflict, ExplorationError, NotFound
+from exploration.timing import collect
 
 log = logging.getLogger(__name__)
 
@@ -55,20 +58,35 @@ class JobRunner:
 
     def _run(self, key, work) -> None:
         self._update(key, status="running")
-        try:
-            self._update(key, status="succeeded", result=work())
-        except NotAvailable as exc:
-            self._fail(key, "not_available", str(exc))
-        except (ExplorationError, ValueError) as exc:
-            self._fail(key, "operation_failed", str(exc))
-        except Exception:  # never leak internals
-            log.exception("job failed, correlation id %s", self.get(*key).correlation_id)
-            self._fail(key, "operation_failed", "The operation failed.")
+        start = time.perf_counter()
+        with collect() as stages:
+            outcome = self._outcome(key, work)
+        stages["total"] = round((time.perf_counter() - start) * 1000, 2)
+        status = self.get(*key)
+        result = outcome.get("result") or {}
+        # Identifiers and durations only: no rows, message text or secrets.
+        log.info("run %s", json.dumps({
+            "correlation_id": status.correlation_id, "status": outcome["status"],
+            "outcome": result.get("status"), "stages_ms": stages}))
+        self._update(key, timings=stages, **outcome)
 
-    def _fail(self, key, code: str, message: str) -> None:
-        self._update(key, status="failed", error=JobError(code=code, message=message))
+    def _outcome(self, key, work) -> dict:
+        try:
+            return {"status": "succeeded", "result": work()}
+        except NotAvailable as exc:
+            return _failure("not_available", str(exc))
+        except (ExplorationError, ValueError) as exc:
+            return _failure("operation_failed", str(exc))
+        except Exception as exc:  # never leak internals, even to the log
+            log.error("job failed with %s, correlation id %s", type(exc).__name__,
+                      self.get(*key).correlation_id)
+            return _failure("operation_failed", "The operation failed. Try again.")
 
     def _update(self, key, **changes) -> None:
         with self._lock:
             payload, status = self._jobs[key]
             self._jobs[key] = (payload, status.model_copy(update=changes))
+
+
+def _failure(code: str, message: str) -> dict:
+    return {"status": "failed", "error": JobError(code=code, message=message)}

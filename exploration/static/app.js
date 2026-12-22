@@ -10,6 +10,7 @@ const $ = (id) => document.getElementById(id);
 let sessionId = location.hash.slice(1);
 let session = null;
 let chosen = null;          // the newest explicit selection
+let running = false;        // one follow-up at a time
 let writes = Promise.resolve(); // changes run one at a time, so revisions stay current
 
 const base = () => `/api/sessions/${sessionId}`;
@@ -30,9 +31,11 @@ function change(action) {
 
 function drawTree() {
   const focused = document.activeElement?.dataset?.id;
-  $("tree").replaceChildren(tree(session.analyses, chosen, open));
+  // Replacing identical buttons would swallow a click that is in progress.
+  const next = tree(session.analyses, chosen, open);
+  if (!$("tree").firstElementChild?.isEqualNode(next)) $("tree").replaceChildren(next);
   if (focused) $("tree").querySelector(`[data-id="${focused}"]`)?.focus();
-  $("ask").querySelector("button").disabled = !chosen;
+  $("ask").querySelector("button").disabled = running || !chosen;
   saved($("saved"), { sessionId, session, open, update, revision: () => session.revision });
 }
 
@@ -116,23 +119,44 @@ $("upload").addEventListener("submit", async (event) => {
   }
 });
 
-$("ask").addEventListener("submit", async (event) => {
+$("ask").addEventListener("submit", (event) => {
   event.preventDefault();
-  if (!chosen) return;
-  const message = $("message").value;
-  const item = el("li", {}, `${message}: pending`);
+  if (!chosen || running) return;
+  const item = el("li", {});
   $("messages").append(item);
+  send(item, $("message").value, chosen);
+});
+
+// A retry is a new request (new id) for the same message and parent.
+async function send(item, message, parent) {
   const owner = sessionId;
+  const button = $("ask").querySelector("button");
+  const started = Date.now();
+  const tick = () => {
+    item.textContent = `${message}: running (${Math.floor((Date.now() - started) / 1000)} s)`;
+  };
+  const failed = (reason) => {
+    item.className = "error";
+    item.replaceChildren(`${message}: ${reason} `, el("button", { type: "button", onclick: () => {
+      if (!running && owner === sessionId) send(item, message, parent);
+    } }, "Retry"));
+  };
+  running = true;
+  button.disabled = true;
+  item.className = "";
+  tick();
+  const timer = setInterval(tick, 500);
   try {
     await writes;
     const job = await finished(await post(`/api/sessions/${owner}/transitions`, {
-      session_id: owner, parent_analysis_id: chosen, message,
+      session_id: owner, parent_analysis_id: parent, message,
       request_id: crypto.randomUUID(), expected_revision: session.revision }));
+    clearInterval(timer);
     if (job.status === "failed") throw new Error(job.error.message);
     const outcome = job.result;
+    if (outcome.status === "failed") return failed(outcome.message);
     if (outcome.status !== "succeeded") {
       item.textContent = `${message}: ${outcome.message}`;
-      item.className = outcome.status === "failed" ? "error" : "";
       return;
     }
     item.textContent = `${message}: done`;
@@ -145,9 +169,13 @@ $("ask").addEventListener("submit", async (event) => {
       await show(chosen);
     } else drawTree();
   } catch (error) {
-    item.textContent = `${message}: ${error.message}`;
-    item.className = "error";
+    failed(error.message);
+    session = await get(base()).catch(() => session); // a retry needs the current revision
+  } finally {
+    clearInterval(timer);
+    running = false;
+    button.disabled = !chosen;
   }
-});
+}
 
 if (sessionId) load(sessionId);

@@ -53,6 +53,7 @@ class JobStatus(Frozen):
     status: Literal["pending", "running", "succeeded", "failed"] = "pending"
     result: dict[str, Any] | None = None
     error: JobError | None = None
+    timings: dict[str, float] = Field(default_factory=dict)  # stage name -> ms
 
 
 class Node(Frozen):

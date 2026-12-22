@@ -77,3 +77,7 @@
 | 2026-12-22 | #36 | Live relational route only for metrics from one fact table, dimensions and filters on confirmed many-to-one tables, matching integer or text keys and no empty or unmatched keys | Outside that, Power BI blank rows or text comparison can differ from SQL |
 | 2026-12-22 | #36 | Date-bucketed, comparison and tool results stay snapshots | No DAX equivalence has been shown for them |
 | 2026-12-22 | #36 | Live analyses whose relationship versions cannot be active together are blocked, not silently snapshotted | One Power BI model cannot hold both paths |
+| 2026-12-22 | #37 | Retry is a new request with a new id for the same message and parent | Per-run state starts empty; the failed run stays as history |
+| 2026-12-22 | #37 | Unexpected job errors log only the exception type | Provider text could contain secrets |
+| 2026-12-22 | #37 | The tree is replaced only when its markup changes | An identical redraw between mouse down and up lost the click |
+| 2026-12-22 | #37 | A provider outage fails the run with a retry message; only a malformed reply asks for a rephrase | Rephrasing cannot fix a timeout, rate limit or missing key |

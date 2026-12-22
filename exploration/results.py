@@ -42,8 +42,11 @@ class ResultStore:
         path = self._path(session_id, reference.result_id)
         path.parent.mkdir(parents=True, exist_ok=True)
         partial = path.with_suffix(".partial")
-        partial.write_bytes(content)
-        os.replace(partial, path)
+        try:
+            partial.write_bytes(content)
+            os.replace(partial, path)
+        finally:
+            partial.unlink(missing_ok=True)
         return reference
 
     def rows(self, session_id: str, reference: ResultReference,

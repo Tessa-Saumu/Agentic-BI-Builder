@@ -15,6 +15,7 @@ from exploration.export import ExportSpec
 from exploration.ingestion import IngestionService
 from exploration.paths import session_dir
 from exploration.results import ResultStore
+from exploration.timing import stage
 from pbir.analysis_adapter import adapt
 from pbir.compiler.curated import project_name, write_curated
 
@@ -63,7 +64,8 @@ class ProjectPublisher:
         partial = folder / f"{work.name}.partial"
         try:
             project = work / "project"
-            write_curated(model, project_name(spec.report_title), project, read_table)
+            with stage("compile"):
+                write_curated(model, project_name(spec.report_title), project, read_table)
             archive = work / "project.zip"
             with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as zipped:
                 for path in sorted(project.rglob("*")):

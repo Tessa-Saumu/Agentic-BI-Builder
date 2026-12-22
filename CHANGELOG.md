@@ -115,3 +115,11 @@
 - Export specifications freeze each analysis's confirmed relationships from its own model version; missing or conflicting relationships block with a per-analysis diagnostic.
 - Joined analyses export as live DAX over several source tables with `relationships.tmdl` when provably equal, otherwise as unrelated snapshot tables with join provenance.
 - `manifest.json` lists tables and relationships; the README covers the multi-table `SourceFolder` step.
+
+### #37 Recovery, timings and latency
+- Fault-injection and reproducibility tests in `tests/test_recovery.py`.
+- Each job reports stage timings and writes one log line with its correlation id.
+- Startup removes staged results that no analysis references; failed writes leave no partial files.
+- The follow-up form shows elapsed time, blocks double submission and offers Retry.
+- Fixed a tree redraw that could swallow a click.
+- `scripts/measure_latency.py` and `docs/v2/performance.md`.

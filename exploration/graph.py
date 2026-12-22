@@ -21,6 +21,7 @@ from exploration.intent import AnalysisPlan, Caller, interpret, llm_caller
 from exploration.models import Analysis, ResultReference, StateTransition
 from exploration.planner import plan_query
 from exploration.repository import ACTIVE, ExplorationRepository
+from exploration.timing import stage
 from exploration.results import ResultStore
 from exploration.tools import run_comparison, run_mode, unsupported_reason
 from exploration.visualization import build_spec, to_ref
@@ -79,7 +80,7 @@ class ExplorationGraph:
         except Exception as exc:
             self._discard(state)
             message = str(exc) if isinstance(exc, (ExplorationError, ValueError)) \
-                else "The operation failed."
+                else "The operation failed. Try again."
             self._end(request, "failed", message)
             raise
         return _outcome(state["status"], state.get("analysis_id"), state.get("message"))
@@ -88,7 +89,7 @@ class ExplorationGraph:
         graph = StateGraph(RunState)
         steps = ("interpret", "route", "execute", "specify", "commit")
         for name in steps:
-            graph.add_node(name, getattr(self, "_" + name))
+            graph.add_node(name, _timed(name, getattr(self, "_" + name)))
         graph.add_edge(START, steps[0])
         for name, following in zip(steps, steps[1:]):
             graph.add_conditional_edges(
@@ -211,6 +212,13 @@ class ExplorationGraph:
     def _discard(self, state: RunState) -> None:
         if state.get("staged"):
             self._results.delete(state["request"].session_id, state["reference"])
+
+
+def _timed(name: str, step):
+    def run(state: RunState) -> dict:
+        with stage(name):
+            return step(state)
+    return run
 
 
 def _joins(state: RunState, planned) -> dict:
