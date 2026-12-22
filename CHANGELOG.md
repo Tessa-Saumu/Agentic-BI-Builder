@@ -110,3 +110,8 @@
 - pbir/compiler/curated.py writes several tables and several measures per visual, one page per analysis; the v1 serialiser is unchanged.
 - The saved panel exports and downloads a zip with the .pbip, Report, SemanticModel, theme files, data CSVs, manifest.json and README; the SourceFolder parameter sets the extraction folder.
 - A failed export keeps the previous download. Power BI Desktop open and Refresh has not been run.
+
+### #36 Relational PBIP export
+- Export specifications freeze each analysis's confirmed relationships from its own model version; missing or conflicting relationships block with a per-analysis diagnostic.
+- Joined analyses export as live DAX over several source tables with `relationships.tmdl` when provably equal, otherwise as unrelated snapshot tables with join provenance.
+- `manifest.json` lists tables and relationships; the README covers the multi-table `SourceFolder` step.

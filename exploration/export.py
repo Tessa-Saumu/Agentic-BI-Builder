@@ -12,6 +12,7 @@ from exploration.contracts import ExportRequest
 from exploration.errors import ExplorationError, NotFound, ResultCorrupt, SourceChanged
 from exploration.models import Analysis, ExportSelection, Frozen, Id, Versioned
 from exploration.paths import session_dir
+from exploration.relationships import Relationship
 from exploration.repository import ExplorationRepository
 from exploration.results import ResultStore
 from exploration.visualization import from_ref
@@ -34,6 +35,7 @@ class ExportBlocked(ExplorationError):
 class ExportItem(Frozen):
     title: Id
     analysis: Analysis
+    joins: tuple[Relationship, ...] = ()  # as confirmed in the analysis's model version
 
 
 class ExportSpec(Versioned):
@@ -66,11 +68,16 @@ def build_spec(repository: ExplorationRepository, results: ResultStore,
     for analysis_id in selection.analysis_ids:
         analysis = analyses.get(analysis_id)
         problem = _problem(session, results, analysis)
+        joins = () if problem else _joins(repository, session.session_id, analysis)
+        if joins is None:
+            problem = ("missing_relationship",
+                       "a relationship it used is not confirmed in its model version")
         if problem:
             problems.append(Diagnostic(analysis_id=analysis_id, code=problem[0],
                                        reason=problem[1]))
         else:
-            items.append(ExportItem(title=session.meta[analysis_id].title, analysis=analysis))
+            items.append(ExportItem(title=session.meta[analysis_id].title, analysis=analysis,
+                                    joins=joins))
     if problems:
         raise ExportBlocked(tuple(problems))
     spec = ExportSpec(session_id=session.session_id, dataset_id=dataset.dataset_id,
@@ -78,6 +85,23 @@ def build_spec(repository: ExplorationRepository, results: ResultStore,
                       source_fingerprint=dataset.source_fingerprint,
                       report_title=selection.report_title, items=tuple(items))
     return spec.model_copy(update={"content_hash": spec.digest()})
+
+
+def _joins(repository: ExplorationRepository, session_id: str,
+           analysis: Analysis) -> tuple[Relationship, ...] | None:
+    """The analysis's relationships from its own model version; None if any is missing."""
+    if not analysis.relationship_ids:
+        return ()
+    try:
+        model = repository.get_relationship_model(session_id,
+                                                  analysis.relationship_model_version)
+    except NotFound:
+        return None
+    confirmed = {r.id: r for r in (model.relationships if model else ())
+                 if r.status == "confirmed"}
+    if any(i not in confirmed for i in analysis.relationship_ids):
+        return None
+    return tuple(confirmed[i] for i in analysis.relationship_ids)
 
 
 def _problem(session, results: ResultStore, analysis: Analysis | None) -> tuple[str, str] | None:

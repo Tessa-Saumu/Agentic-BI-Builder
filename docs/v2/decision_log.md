@@ -74,3 +74,6 @@
 | 2026-12-22 | #33 | Add a separate serialiser for curated exports and share only the fixed templates with v1 | Keeps v1 output unchanged by construction |
 | 2026-12-22 | #33 | Data paths use one SourceFolder parameter | No server path is embedded; the user sets it once after extracting |
 | 2026-12-22 | #33 | Publish one latest.zip per session by atomic replace | A failed export never exposes a partial file or removes the previous one |
+| 2026-12-22 | #36 | Live relational route only for metrics from one fact table, dimensions and filters on confirmed many-to-one tables, matching integer or text keys and no empty or unmatched keys | Outside that, Power BI blank rows or text comparison can differ from SQL |
+| 2026-12-22 | #36 | Date-bucketed, comparison and tool results stay snapshots | No DAX equivalence has been shown for them |
+| 2026-12-22 | #36 | Live analyses whose relationship versions cannot be active together are blocked, not silently snapshotted | One Power BI model cannot hold both paths |

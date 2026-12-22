@@ -92,7 +92,7 @@ def decide(model: RelationshipModel, relationship_id: str,
     if status == "confirmed":
         confirmed = [r for r in changed if r.status == "confirmed"]
         sources = [r.from_field for r in confirmed]
-        problems = _paths(confirmed)
+        problems = relationship_problems(confirmed)
         if problems or len(sources) != len(set(sources)):
             reason = problems[0].message if problems else "the column already references a key"
             raise ValueError(f"cannot confirm {relationship_id}: {reason} "
@@ -114,10 +114,10 @@ def _restructure(model: RelationshipModel) -> RelationshipModel:
                          message=f"Table {t!r} has no relationship.")
               for t in model.tables if t not in linked]
     kept = tuple(d for d in model.diagnostics if d.code not in STRUCTURAL)
-    return model.model_copy(update={"diagnostics": (*kept, *lonely, *_paths(live))})
+    return model.model_copy(update={"diagnostics": (*kept, *lonely, *relationship_problems(live))})
 
 
-def _paths(relationships: list[Relationship]) -> list[Diagnostic]:
+def relationship_problems(relationships: list[Relationship]) -> list[Diagnostic]:
     edges: dict[str, list[str]] = {}
     for r in relationships:
         edges.setdefault(r.from_field.table, []).append(r.to_field.table)
