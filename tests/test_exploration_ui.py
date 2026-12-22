@@ -282,3 +282,16 @@ def test_failed_follow_up_offers_retry_with_a_new_request(page, tmp_path):
     held[1].continue_()
     expect(page.locator("#messages li")).not_to_contain_text("running")
     assert len(set(sent)) == 2
+
+
+def test_export_cannot_be_submitted_twice_while_running(page, tmp_path):
+    upload(page, tmp_path)
+    page.click("button:text-is('Pin')")
+    page.check("#saved input[type=checkbox]")
+    held = []
+    page.route("**/exports", lambda route: held.append(route))
+    page.click("#export button")
+    expect(page.locator("#export button")).to_be_disabled()
+    held[0].continue_()
+    expect(page.locator("#export button")).to_be_enabled()
+    assert len(held) == 1

@@ -6,6 +6,7 @@ let owner = "";
 let order = [];             // saved ids in export order
 const picked = new Set();
 let report = "My report";
+let exporting = false;      // the panel is redrawn while an export runs
 let outcome = null;         // the last export result or failure
 let downloadable = false;   // a failed export keeps the previous download
 
@@ -53,12 +54,13 @@ export function saved(container, context) {
   const title = el("input", { id: "report-title", value: report, maxlength: "200", required: "",
     oninput: (event) => { report = event.target.value; } });
   const submit = el("button", {}, "Export selected");
-  submit.disabled = !picked.size;
+  submit.disabled = exporting || !picked.size;
   container.replaceChildren(el("h2", {}, "Saved"),
     order.length ? el("ol", {}, ...order.map(item)) : el("p", {}, "Pin an analysis to export it."),
     el("form", { id: "export", onsubmit: async (event) => {
       event.preventDefault();
-      submit.disabled = true;
+      if (exporting) return;
+      exporting = true;
       outcome = { message: "Exporting..." };
       redraw();
       const ids = order.filter((id) => picked.has(id));
@@ -72,6 +74,7 @@ export function saved(container, context) {
       } catch (error) {
         outcome = { message: `Export failed: ${error.message} Use Export selected to retry.` };
       }
+      exporting = false;
       if (owner === sessionId) redraw();
     } }, el("label", { for: "report-title" }, "Report title"), title, submit),
     result(sessionId, nodes));
