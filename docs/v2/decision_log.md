@@ -45,3 +45,7 @@
 | 2026-12-22 | #26 | Clarification, unsupported and empty results finish the job normally and carry the outcome in the job result; errors fail the job | The UI can tell a question from a failure |
 | 2026-12-22 | #26 | No SQL repairer is wired in the application | The graph accepts one (single attempt); no live provider repair was built or checked |
 
+| 2026-12-22 | #27 | Flat means abs(slope) <= flat_tolerance (default 1e-9, metric units per grain period) | Explicit and caller-adjustable |
+| 2026-12-22 | #27 | Percentage change needs a positive prior value; zero and negative priors get a status | A ratio against them misleads |
+| 2026-12-22 | #27 | Missing values and periods are reported; zero filling only with missing_policy="zero" | Never invent data by default |
+| 2026-12-22 | #27 | No change is computed across a missing period | It would not be a per-period change |
