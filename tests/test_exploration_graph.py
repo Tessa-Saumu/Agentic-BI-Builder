@@ -111,7 +111,6 @@ def test_failure_before_persistence_leaves_no_child_or_file(app, monkeypatch):
 
 
 @pytest.mark.parametrize("message,status", [
-    ("show the trend", "unsupported"), ("find anomaly", "unsupported"),
     ("do something", "clarification")])
 def test_non_analysis_outcomes_are_recorded_and_add_nothing(app, message, status):
     count, files = len(app.view().analyses), app.files()
@@ -119,17 +118,6 @@ def test_non_analysis_outcomes_are_recorded_and_add_nothing(app, message, status
     assert result["status"] == status and result["message"]
     assert app.repository.get_run(app.sid, "r1").status == status
     assert (len(app.view().analyses), app.files()) == (count, files)
-
-
-def test_comparison_is_reported_not_dropped(app):
-    def compare(system, content):
-        intent = keyword_caller(system, content + " UK")
-        operation = intent.operations[0].model_copy(update={
-            "op": "set_comparison", "values": ["United Kingdom", "Germany"]})
-        return intent.model_copy(update={"operations": [operation]})
-
-    result = app.graph(caller=compare)(app.request(app.root_id, "compare them"))
-    assert result["status"] == "unsupported" and "Comparison" in result["message"]
 
 
 def test_chart_only_change_reuses_the_parent_result(app):

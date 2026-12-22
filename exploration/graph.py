@@ -7,7 +7,8 @@ untouched and removes the staged result.
 from __future__ import annotations
 
 import uuid
-from typing import Any, Callable, TypedDict
+from dataclasses import replace
+from typing import Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
@@ -21,11 +22,9 @@ from exploration.models import Analysis, ResultReference, StateTransition
 from exploration.planner import plan_query
 from exploration.repository import ACTIVE, ExplorationRepository
 from exploration.results import ResultStore
+from exploration.tools import run_comparison, run_mode, unsupported_reason
 from exploration.visualization import build_spec, to_ref
 
-# Analytical mode -> tool; trend, anomaly and comparison arrive with #27-#29.
-Tool = Callable[[AnalysisPlan], AnalysisPlan]
-TOOLS: dict[str, Tool] = {}
 UNCHANGED_BY_CHART = ("metrics", "filters", "dimensions", "sorts", "limit", "mode",
                       "comparison")
 
@@ -43,6 +42,7 @@ class RunState(TypedDict, total=False):
     rows: tuple
     staged: bool  # this run wrote the result file
     spec: Any
+    runs: tuple
     status: str
     message: str
     analysis_id: str
@@ -53,13 +53,12 @@ class ExplorationGraph:
 
     def __init__(self, repository: ExplorationRepository, ingestion: IngestionService,
                  results: ResultStore, caller: Caller = llm_caller,
-                 repair: Repairer | None = None, tools: dict[str, Tool] = TOOLS):
+                 repair: Repairer | None = None):
         self._repository = repository
         self._ingestion = ingestion
         self._results = results
         self._caller = caller
         self._repair = repair
-        self._tools = tools
         self._graph = self._build()
 
     def __call__(self, request: TransitionRequest) -> dict:
@@ -113,16 +112,13 @@ class ExplorationGraph:
         return {**found, **self._end(request, status, outcome.message)}
 
     def _route(self, state: RunState) -> dict:
+        reason = unsupported_reason(state["plan"], state["loaded"].dataset)
+        if reason:
+            return self._end(state["request"], "unsupported", reason)
         plan = state["plan"]
-        modes = [plan.mode.kind] if plan.mode.kind != "none" else []
-        if plan.comparison is not None:
-            modes.append("comparison")
-        for mode in modes:
-            if mode not in self._tools:
-                return self._end(state["request"], "unsupported",
-                                 f"{mode.capitalize()} analysis is not supported yet.")
-            plan = self._tools[mode](plan)
-        return {"plan": plan}
+        if plan.mode.kind != "none" or plan.comparison:  # key order, complete data
+            return {"plan": replace(state["plan"], sorts=(), limit=None)}
+        return {}
 
     def _execute(self, state: RunState) -> dict:
         request, parent, plan = state["request"], state["parent"], state["plan"]
@@ -130,25 +126,58 @@ class ExplorationGraph:
         if all(getattr(plan, f) == getattr(parent, f) for f in UNCHANGED_BY_CHART):
             rows = self._results.rows(request.session_id, parent.result, dataset)
             return {"query": parent.query, "reference": parent.result,
-                    "columns": parent.result.columns, "rows": rows, "staged": False}
+                    "columns": parent.result.columns, "rows": rows, "staged": False,
+                    "runs": parent.tool_runs}
+        data = state["loaded"].data
+        if plan.comparison is not None:
+            return self._compare(state)
         planned = plan_query(dataset, plan.metrics, plan.dimensions, plan.sorts,
                              plan.filters, plan.limit)
-        result = run_query(state["loaded"].data, self._results, request.session_id, dataset,
+        result = run_query(data, self._results, request.session_id, dataset,
                            planned, self._repair)
         found = {"query": result.query, "reference": result.reference,
-                 "columns": planned.columns, "rows": result.rows, "staged": True}
+                 "columns": planned.columns, "rows": result.rows, "staged": True,
+                 "runs": ()}
         if result.empty or all(v is None for row in result.rows
                                for v in row[len(plan.dimensions):]):
             self._discard(found | {"request": request})
             return self._end(request, "failed", "No data matches that request.")
         return found
 
+    def _compare(self, state: RunState) -> dict:
+        request, plan = state["request"], state["plan"]
+        session, dataset = request.session_id, state["loaded"].dataset
+
+        def execute(planned):
+            result = run_query(state["loaded"].data, self._results, session, dataset,
+                               planned, self._repair)
+            self._results.delete(session, result.reference)  # only the wide result stays
+            return result
+
+        planned, rows, run = run_comparison(plan, dataset, execute)
+        values = len(plan.dimensions)
+        if all(v is None for row in rows for v in row[values:values + 2]):
+            return self._end(request, "failed", "No data matches that request.")
+        reference = self._results.save(session, dataset, planned.query.sql,
+                                       planned.query.params, planned.columns, rows)
+        return {"query": planned.query, "reference": reference, "columns": planned.columns,
+                "rows": rows, "staged": True, "runs": (run,)}
+
     def _specify(self, state: RunState) -> dict:
-        plan = state["plan"]
+        plan, runs = state["plan"], state["runs"]
+        annotations, statistics = (), ()
+        if plan.mode.kind != "none":
+            run, annotations, statistics = run_mode(plan, state["columns"], state["rows"],
+                                                    state["query"])
+            runs = (*(r for r in runs if r.tool == "comparison"), run)
+        chart = plan.chart
+        if plan.comparison is not None and chart != "table":
+            chart = None if plan.dimensions else "table"
         spec = build_spec(title=_title(state["request"]), metrics=plan.metrics,
                           dimensions=plan.dimensions, columns=state["columns"],
-                          rows=state["rows"], sorts=plan.sorts, chart=plan.chart)
-        return {"spec": spec}
+                          rows=state["rows"], sorts=plan.sorts, chart=chart,
+                          annotations=annotations, statistics=statistics)
+        return {"spec": spec, "runs": runs}
 
     def _commit(self, state: RunState) -> dict:
         request, parent, plan = state["request"], state["parent"], state["plan"]
@@ -158,7 +187,7 @@ class ExplorationGraph:
             parent_id=request.parent_analysis_id, question=request.message,
             metrics=plan.metrics, filters=plan.filters, dimensions=plan.dimensions,
             sorts=plan.sorts, limit=plan.limit, mode=plan.mode, comparison=plan.comparison,
-            query=state["query"], result=state["reference"],
+            tool_runs=state["runs"], query=state["query"], result=state["reference"],
             visualization=to_ref(state["spec"]))
         stored = self._repository.add_analysis(
             request.session_id, analysis, _title(request),
