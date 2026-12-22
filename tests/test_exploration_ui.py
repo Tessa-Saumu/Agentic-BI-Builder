@@ -11,6 +11,7 @@ uvicorn = pytest.importorskip("uvicorn", reason="uvicorn is not installed")
 from exploration.__main__ import build_service
 from exploration.heuristics import fallback_proposer
 from exploration.repository import SqliteExplorationRepository
+from exploration.test_interpreter import keyword_caller
 from exploration.web import create_app
 
 expect = sync_api.expect
@@ -32,7 +33,7 @@ def browser():
 
 @pytest.fixture
 def server(tmp_path):
-    config = uvicorn.Config(create_app(build_service(tmp_path, fallback_proposer)),
+    config = uvicorn.Config(create_app(build_service(tmp_path, fallback_proposer, keyword_caller)),
                             host="127.0.0.1", port=0, log_level="warning")
     running = uvicorn.Server(config)
     thread = threading.Thread(target=running.run, daemon=True)
@@ -129,7 +130,7 @@ def test_late_response_failed_request_and_bad_upload_keep_the_view(page, tmp_pat
     assert current(page).get_attribute("data-id") == fast
     page.fill("#message", "by region")
     page.click("#ask button")
-    expect(page.locator("#messages li")).to_contain_text("not available yet")
+    expect(page.locator("#messages li")).to_contain_text("What would you like to change?")
     upload(page, tmp_path, b"x", "bad.csv.txt")
     expect(page.locator("#status")).to_have_class("error")
     expect(page.locator("h1")).to_have_text(title)
@@ -153,3 +154,21 @@ def test_reduced_display_is_labelled(page, tmp_path):
     expect(page.locator("#reduction")).to_have_text(
         "Showing the first 2 of 3 rows. Calculations use all rows.")
     expect(page.locator("main tbody tr")).to_have_count(2)
+
+
+def test_follow_up_opens_the_child_and_explains_other_outcomes(page, tmp_path):
+    upload(page, tmp_path)
+    page.click("#tree button >> text=Revenue by month")
+    expect(page.locator("h1")).to_have_text("Revenue by month")
+    page.fill("#message", "as a table")
+    page.click("#ask button")
+    expect(page.locator("h1")).to_have_text("as a table")
+    expect(current(page)).to_contain_text("as a table")
+    page.fill("#message", "show the trend")
+    page.click("#ask button")
+    expect(page.locator("#messages li").last).to_contain_text("not supported yet")
+    page.fill("#message", "do something")
+    page.click("#ask button")
+    expect(page.locator("#messages li").last).to_contain_text("What would you like to change?")
+    expect(page.locator("h1")).to_have_text("as a table")
+
