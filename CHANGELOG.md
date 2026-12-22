@@ -69,6 +69,10 @@
 - The web UI shows outcome messages and opens the new child.
 - Added `ResultStore.delete` to remove a staged result when a run does not commit.
 
+
+### #29 Aligned comparisons
+- Added `analysis_tools/comparison.py`: key-aligned segment, period and baseline comparisons of one metric, with missing and incomplete-period markers and chart series.
+- Added `effective_filters`, which replaces shared filters on the compared field with each cohort's filters.
 ### #28 Anomaly detection tool
 - Added `analysis_tools/anomaly.py`: median/MAD modified z-score per series, typed frozen input and output, bounded threshold and minimum sample count.
 - Series that cannot be assessed report `insufficient_data`, `constant_series` or `zero_mad` with warnings instead of an empty finding.
