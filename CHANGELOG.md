@@ -38,3 +38,9 @@
 
 - Added `exploration/visualization.py`: a validated, library-independent spec for kpi, line, bar and table with deterministic builder and explicit display reduction.
 - Added `VisualizationError` and `tests/test_visualization_spec.py`.
+
+### #21 Validated initial analyses
+
+- Added `exploration/initial.py` with injected proposers (`proposals.py` LLM, `heuristics.py` key-free fallback).
+- Added minimal safe SQL generation and read-only execution (`planner.py`, `execution.py`).
+- Added `tests/test_initial_analyses.py` and `tests/test_query_planner.py`.

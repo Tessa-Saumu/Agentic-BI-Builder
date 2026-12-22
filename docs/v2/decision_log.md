@@ -24,3 +24,8 @@
 | 2026-12-22 | #20 | Store the spec as JSON inside `VisualizationRef` | Keeps the payload immutable and avoids an import cycle |
 | 2026-12-22 | #20 | Name metric result columns by metric id | Bindings stay stable when labels change |
 | 2026-12-22 | #20 | Display reduction takes the first rows and records both counts | Deterministic and visible; calculations use all rows |
+| 2026-12-22 | #21 | The LLM proposes typed candidates, not SQL | Code owns the metric, query and visual contracts |
+| 2026-12-22 | #21 | No LLM repair pass; invalid candidates are reported | Candidates are validated by type; SQL repair belongs to #25 |
+| 2026-12-22 | #21 | Refuse revenue or order claims without supporting columns | A model label must not invent data |
+| 2026-12-22 | #21 | Keep a key-free fallback proposer | Demo and tests work without a provider |
+| 2026-12-22 | #21 | Generate roots once per session | Repeated calls do not duplicate history |

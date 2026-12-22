@@ -107,3 +107,17 @@ The v1 adapter translates KPI SQL to DAX, records per-KPI translation errors on 
   "statistics": []
 }
 ```
+
+## Initial analyses
+
+`exploration/initial.py` creates up to five root analyses (`parent_id` null) from a profiled dataset. It never calls the compiler.
+
+- A proposer is injected: `proposals.llm_proposer` (Gemini or Mistral by `LLM_PROVIDER`, metadata-only prompt) or `heuristics.fallback_proposer` (no key, deterministic).
+- Candidates name columns, aggregation, grouping and chart. They carry no SQL. `planner.py` builds quoted, parameterised SELECTs and `execution.py` runs them read-only.
+- A root is added only after the query ran, the visualization validated and the full result was stored.
+- Rejected candidates are returned as `failed` or `unsupported` with a reason and recorded as runs. With no root, the outcome has an explanation.
+- A candidate named revenue or order is refused when the dataset has no such columns. All-null columns are refused.
+- A ratio divides the sum by the distinct count of an id; rows with a null id are left out of both.
+- A second call returns the stored roots.
+
+Live provider smoke check (manual, needs a key, not part of the tests): set `LLM_PROVIDER` and the provider key, then run `InitialAnalysisService` with `llm_proposer`.
