@@ -96,3 +96,7 @@
 ### #31 Saved-analysis curation and export specification
 - Saved panel to open, rename, unpin, select and order analyses for export.
 - Frozen, content-hashed ExportSpec with per-analysis diagnostics, stored per session and readable over HTTP.
+
+### #32 Export mappings
+- pbir/analysis_adapter.py maps plain aggregates and ratios to live DAX with all typed filters; everything else becomes a labelled snapshot table carrying source fingerprint, method and parameters.
+- A visual that is live reads the source CSV and recalculates on refresh; a snapshot visual has "(snapshot)" in its title and stays fixed to the saved result.
