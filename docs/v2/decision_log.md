@@ -45,3 +45,6 @@
 | 2026-12-22 | #26 | Clarification, unsupported and empty results finish the job normally and carry the outcome in the job result; errors fail the job | The UI can tell a question from a failure |
 | 2026-12-22 | #26 | No SQL repairer is wired in the application | The graph accepts one (single attempt); no live provider repair was built or checked |
 
+| 2026-12-22 | #28 | A zero MAD series gets no scores and reports `zero_mad`; no fallback scale | A second method would be unexplained to users and could invent flags |
+| 2026-12-22 | #28 | Threshold 3.5 (range 1 to 10), minimum 5 finite values (range 3 to 1000), flag only when the absolute score exceeds the threshold | Fixed, reproducible defaults with validated bounds |
+| 2026-12-22 | #28 | Null and non-finite values are excluded with a warning and kept as rows without a score | Flags must still join to the original rows |
