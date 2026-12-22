@@ -36,11 +36,8 @@ from agent.models import DataProfile, KPISpec, QueryResult
 
 from pbir.models.column import Column
 from pbir.models.measure import Measure
-from pbir.models.table import DataTable
 from pbir.models.visual import Visual
-from pbir.models.page import Page
-from pbir.models.project import PBIRProject
-from pbir.models.common import page_slug, visual_slug
+from pbir.models.common import visual_slug
 
 from pbir.models.dtypes import map_dtype
 
@@ -52,6 +49,13 @@ from pbir.compiler.sql_to_dax import (
     extract_group_by_column,
 )
 from pbir.compiler.layout import group_into_pages, layout_page
+from pbir.compiler.service import (
+    CompilerError,
+    CompilerInput,
+    ReportPolicy,
+    SourceMetadata,
+    build_project,
+)
 
 __all__ = [
     "MIN_VISUALS_REQUIRED",
@@ -310,42 +314,23 @@ def run_pbir_compiler(state: AgentState) -> AgentState:
 
     visuals = _build_visuals(state.kpi_specs, measures_by_kpi, group_col_by_kpi, table_name)
 
-    if len(visuals) < MIN_VISUALS_REQUIRED:
+    spec = CompilerInput(
+        report_name=_derive_report_name(profile),
+        source=SourceMetadata(path=profile.source_path, table=table_name, columns=columns),
+        visuals=visuals,
+        measures=all_measures,
+        # v1 policy: four visuals; LLM-derived bindings are accepted as translated.
+        policy=ReportPolicy(min_visuals=MIN_VISUALS_REQUIRED, strict_bindings=False),
+    )
+    try:
+        project = build_project(spec)
+    except CompilerError:
         state.errors.append(
             f"PBIR compiler: only {len(visuals)} KPI(s) produced a translatable "
             f"measure (minimum {MIN_VISUALS_REQUIRED} required to meet the "
             f"project's visual-count acceptance criterion); no .pbip built."
         )
         return state
-
-    data_table = DataTable(
-        name=table_name,
-        columns=columns,
-        measures=all_measures,
-        source_csv_path=profile.source_path,
-    )
-
-    pages: list[Page] = []
-    for i, page_visuals in enumerate(group_into_pages(visuals), start=1):
-        layout_page(page_visuals)
-        display_name = (
-            page_visuals[0].title if len(page_visuals) == 1 else f"Overview {i}"
-        )
-        pages.append(
-            Page(
-                page_id=page_slug(display_name, i),
-                display_name=display_name,
-                visuals=page_visuals,
-            )
-        )
-
-    project = PBIRProject(
-        report_name=_derive_report_name(profile),
-        pages=pages,
-        data_table=data_table,
-        source_path=profile.source_path,
-        source_table=table_name,
-    )
 
     state.pbir_project = project
     return state
