@@ -123,6 +123,10 @@ def create_app(service: ExplorationService) -> FastAPI:
         _same(session_id, body.session_id)
         return service.export(body)
 
+    @app.get(base + "/exports/specs/{spec_id}")
+    def export_spec(session_id: str, spec_id: str):
+        return service.export_spec(session_id, spec_id)
+
     @app.get(base + "/jobs/{request_id}")
     def job(session_id: str, request_id: str):
         return service.job(session_id, request_id)

@@ -92,3 +92,7 @@
 - Each child stores tool name, method, version, parameters, result, warnings, interpretation and every executed query (`Analysis.tool_runs`).
 - The workspace draws cohort series with a legend, anomaly markers, a difference table, statistics, interpretation and warnings.
 - The keyword test interpreter understands "show the trend", "find anomalies" and "compare with Germany".
+
+### #31 Saved-analysis curation and export specification
+- Saved panel to open, rename, unpin, select and order analyses for export.
+- Frozen, content-hashed ExportSpec with per-analysis diagnostics, stored per session and readable over HTTP.

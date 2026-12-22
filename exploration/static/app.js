@@ -1,6 +1,7 @@
 // State and event wiring. The session id lives in the URL hash.
 import { finished, get, post, upload } from "./api.js";
 import { el } from "./dom.js";
+import { saved } from "./export.js";
 import { details, render } from "./render.js";
 import { review } from "./relationships.js";
 import { tree } from "./tree.js";
@@ -32,6 +33,7 @@ function drawTree() {
   $("tree").replaceChildren(tree(session.analyses, chosen, open));
   if (focused) $("tree").querySelector(`[data-id="${focused}"]`)?.focus();
   $("ask").querySelector("button").disabled = !chosen;
+  saved($("saved"), { sessionId, session, open, update, revision: () => session.revision });
 }
 
 async function show(id) {

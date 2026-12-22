@@ -7,6 +7,7 @@ from typing import Callable
 from exploration.contracts import (AnalysisView, ExportRequest, JobRequest, JobStatus,
                                    Node, SessionView, TransitionRequest)
 from exploration.errors import NotFound, StaleRevision
+from exploration.export import ExportSpec, ExportSpecStore
 from exploration.ingestion import IngestionService
 from exploration.initial import InitialAnalysisService
 from exploration.jobs import JobRunner, NotAvailable
@@ -29,15 +30,16 @@ def _unavailable(name: str) -> Handler:
 class ExplorationService:
     def __init__(self, repository: ExplorationRepository, ingestion: IngestionService,
                  initial: InitialAnalysisService, results: ResultStore, jobs: JobRunner,
-                 transition: Handler | None = None, export: Handler | None = None,
-                 limits: Limits = Limits()):
+                 transition: Handler | None = None, export: Callable | None = None,
+                 limits: Limits = Limits(), specs: ExportSpecStore | None = None):
         self._repository = repository
         self._ingestion = ingestion
         self._initial = initial
         self._results = results
         self._jobs = jobs
         self._transition = transition or _unavailable("Conversational analysis")
-        self._export = export or _unavailable("Export")
+        self._export = export or (lambda request: lambda: _unavailable("Export")(request))
+        self._specs = specs
         self.limits = limits
 
     def recover(self) -> int:
@@ -131,6 +133,12 @@ class ExplorationService:
     def export(self, request: ExportRequest) -> JobStatus:
         return self._submit(request, self._export, "export", request.analysis_ids)
 
+    def export_spec(self, session_id: str, spec_id: str) -> ExportSpec:
+        self._repository.get_session(session_id)
+        if self._specs is None:
+            raise NotFound("export is not available")
+        return self._specs.load(session_id, spec_id)
+
     def _submit(self, request: JobRequest, handler: Handler, kind: str,
                 extra_ids: tuple[str, ...]) -> JobStatus:
         session_id = request.session_id
@@ -141,8 +149,9 @@ class ExplorationService:
         if not self._jobs.exists(session_id, request.request_id) \
                 and request.expected_revision != revision:
             raise StaleRevision(f"session is at revision {revision}")
-        return self._jobs.submit(session_id, request.request_id, (kind, request),
-                                 lambda: handler(request))
+        # Export is frozen here, at submission, not when a worker picks it up.
+        work = handler(request) if kind == "export" else lambda: handler(request)
+        return self._jobs.submit(session_id, request.request_id, (kind, request), work)
 
 
 def _node(session, analysis) -> Node:

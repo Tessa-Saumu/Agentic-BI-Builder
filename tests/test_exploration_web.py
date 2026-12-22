@@ -90,7 +90,7 @@ def test_invalid_and_cross_session_ids_are_rejected_with_stable_errors(client):
         assert set(response.json()["error"]) == {"code", "message", "correlation_id"}
 
 
-def test_transition_outcome_export_unavailable_and_deduplication(client):
+def test_transition_outcome_unsaved_export_and_deduplication(client):
     sid, view = start(client)
     url = f"/api/sessions/{sid}/transitions"
     body = job_body(sid, view, message="by region")
@@ -104,7 +104,7 @@ def test_transition_outcome_export_unavailable_and_deduplication(client):
     export = job_body(sid, view, request_id="e1", report_title="R",
                       analysis_ids=[view["current_analysis_id"]])
     job = client.post(f"/api/sessions/{sid}/exports", json=export).json()
-    assert wait(client, job)["error"]["code"] == "not_available"
+    assert wait(client, job)["result"]["diagnostics"][0]["code"] == "unsaved"
 
 
 def test_failures_payload_cap_origin_and_no_paths_leak(client, tmp_path):

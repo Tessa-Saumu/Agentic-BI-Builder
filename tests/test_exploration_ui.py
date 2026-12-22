@@ -210,3 +210,28 @@ def test_comparison_and_anomalies_are_drawn_with_legend_and_text(page, tmp_path)
     expect(page.locator("h1")).to_have_text("show the trend")
     expect(page.locator("#statistics")).to_contain_text("United Kingdom slope: 13.4285")
     expect(page.locator("#interpretation")).to_contain_text("Germany: increasing")
+
+
+def test_saved_panel_orders_selects_exports_and_unpins(page, server, tmp_path):
+    upload(page, tmp_path)
+    current(page).wait_for()
+    repo = server[1]
+    sid = page.url.split("#")[1]
+    ids = [add_child(repo, sid, title) for title in ("First", "Second")]
+    for analysis_id in ids:
+        repo.pin(sid, analysis_id)
+    page.reload()
+    panel = page.locator("#saved")
+    panel.get_by_role("button", name="Up Second").click()
+    panel.get_by_label("Export First").check()
+    panel.get_by_label("Export Second").check()
+    panel.get_by_role("button", name="Export selected").click()
+    panel.get_by_role("link", name="Export specification for 2 analyses").wait_for()
+    spec_url = panel.locator("#export-result a").get_attribute("href")
+    spec = page.request.get(server[0] + spec_url).json()
+    assert [i["title"] for i in spec["items"]] == ["Second", "First"]
+    panel.get_by_role("button", name="Open First").click()
+    page.locator("#analysis h1", has_text="First").wait_for()
+    panel.get_by_role("button", name="Remove First").click()
+    panel.get_by_label("Export First").wait_for(state="detached")
+    assert len(repo.get_session(sid).analyses) >= 3
