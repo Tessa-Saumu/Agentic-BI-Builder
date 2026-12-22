@@ -113,16 +113,11 @@ def _operand(metric: Metric) -> str:
     return f"{quote(operand.left.column)} * {quote(operand.right.column)}"
 
 
-def _aggregate(metric: Metric, only_where: str | None = None) -> str:
+def _aggregate(metric: Metric) -> str:
     if metric.kind == "ratio":
-        below = metric.denominator
-        # Rows without an id must not count above the line either.
-        present = _operand(below) if below.kind in ("count", "count_distinct") else None
-        return (f"{_aggregate(metric.numerator, present)} * 1.0 / "
-                f"NULLIF({_aggregate(below)}, 0)")
+        return (f"{_aggregate(metric.numerator)} * 1.0 / "
+                f"NULLIF({_aggregate(metric.denominator)}, 0)")
     value = _operand(metric)
-    if only_where:
-        value = f"CASE WHEN {only_where} IS NOT NULL THEN {value} END"
     if metric.kind == "count_distinct":
         return f"COUNT(DISTINCT {value})"
     return f"{metric.kind.upper()}({value})"

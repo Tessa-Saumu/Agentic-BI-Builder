@@ -50,6 +50,7 @@
 - `exploration/catalog.py`: `revenue`, `orders` and `revenue_per_order` metrics, offered only when unambiguous.
 
 ### #25 Validated query planner and bounded execution
+- Ratio numerators keep rows without an order id: revenue per order is total revenue over distinct non-null orders.
 - Planner: typed bound filters, limits, nulls-last sorting; no matching rows gives an empty result.
 - `DataSource`: read-only connection, SQLite authorizer allowlist, time, row and byte limits with explicit errors.
 - `run_query`: at most one syntax-only repair; results stored only after success and schema validation.

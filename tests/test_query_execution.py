@@ -59,8 +59,8 @@ def stored(tmp_path):
 def test_revenue_per_order_uses_distinct_non_null_orders(path, tmp_path):
     result = run(path, tmp_path, PER_ORDER)
 
-    # (20 + 20 + 30 + 0) over orders A, B, C; the line without an id is excluded.
-    assert result.rows == ((pytest.approx(70 / 3),),)
+    # Total revenue 170, including the line without an id, over orders A, B, C.
+    assert result.rows == ((pytest.approx(170 / 3),),)
     assert result.reference.row_count == 1 and result.query.sql.startswith("SELECT")
 
 

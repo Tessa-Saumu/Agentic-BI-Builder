@@ -117,7 +117,7 @@ The v1 adapter translates KPI SQL to DAX, records per-KPI translation errors on 
 - A root is added only after the query ran, the visualization validated and the full result was stored.
 - Rejected candidates are returned as `failed` or `unsupported` with a reason and recorded as runs. With no root, the outcome has an explanation.
 - A candidate named revenue or order is refused when the dataset has no such columns. All-null columns are refused.
-- A ratio divides the sum by the distinct count of an id; rows with a null id are left out of both.
+- A ratio divides the sum by the distinct count of an id; a null id is never counted as an order, but its revenue stays in the total.
 - A second call returns the stored roots.
 
 Live provider smoke check (manual, needs a key, not part of the tests): set `LLM_PROVIDER` and the provider key, then run `InitialAnalysisService` with `llm_proposer`.
