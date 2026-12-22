@@ -14,3 +14,8 @@
 - Writes go through a temporary sibling directory, so a failed write leaves no artifact.
 - `run_pbir_compiler(state)` is now a thin adapter over the service; v1 behaviour and public imports are unchanged.
 - Added `tests/test_compiler_service.py` and `docs/v2/architecture.md`.
+
+### #17 Versioned dataset, analysis, transition and export state models
+
+- Added `exploration/models.py` with frozen analysis snapshots, stable metric ids, typed metrics, filters and analytical modes, and a validated session aggregate.
+- Added `tests/test_exploration_models.py`.
