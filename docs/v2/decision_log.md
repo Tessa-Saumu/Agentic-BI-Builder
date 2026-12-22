@@ -66,3 +66,6 @@
 | 2026-12-22 | #31 | Freeze the export specification when the request is submitted | Later title or pin changes cannot alter an in-flight export |
 | 2026-12-22 | #31 | Only pinned analyses can be exported; nothing else is appended | Saved history and export selection stay separate |
 | 2026-12-22 | #32 | Use live DAX only when it provably matches SQL; otherwise export a snapshot | DAX differs on case, blanks, dates and limits, and tool outputs have no faithful DAX form |
+| 2026-12-22 | #33 | Add a separate serialiser for curated exports and share only the fixed templates with v1 | Keeps v1 output unchanged by construction |
+| 2026-12-22 | #33 | Data paths use one SourceFolder parameter | No server path is embedded; the user sets it once after extracting |
+| 2026-12-22 | #33 | Publish one latest.zip per session by atomic replace | A failed export never exposes a partial file or removes the previous one |

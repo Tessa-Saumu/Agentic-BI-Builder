@@ -13,6 +13,7 @@ from exploration.ingestion import IngestionService
 from exploration.initial import InitialAnalysisService
 from exploration.intent import Caller, llm_caller
 from exploration.jobs import JobRunner
+from exploration.publish import ProjectPublisher
 from exploration.proposals import Proposer, llm_proposer
 from exploration.repository import SqliteExplorationRepository
 from exploration.results import ResultStore
@@ -30,9 +31,12 @@ def build_service(data_dir: Path, proposer: Proposer,
     initial = InitialAnalysisService(proposer, repository, ingestion, results)
     graph = ExplorationGraph(repository, ingestion, results, caller)
     specs = ExportSpecStore(data_dir)
+    publisher = ProjectPublisher(data_dir, ingestion, results)
     service = ExplorationService(repository, ingestion, initial, results, JobRunner(),
                                  transition=graph, specs=specs,
-                                 export=ExportHandler(repository, results, specs))
+                                 download=publisher.download,
+                                 export=ExportHandler(repository, results, specs,
+                                                      publisher.publish))
     service.recover()
     return service
 
