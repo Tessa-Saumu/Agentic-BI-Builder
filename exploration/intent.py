@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from agent.llm_client import call_llm
 from exploration.catalog import MetricCatalog
 from exploration.datasource import DataSource, quote
-from exploration.errors import QueryError
+from exploration.errors import ProviderUnavailable, QueryError
 from exploration.joins import MissingJoin
 from exploration.models import (Analysis, Anomaly, Cohort, ColumnOperand, Comparison,
                                 DatasetState, Dimension, FieldRef, Filter, FilterOp, Metric,
@@ -121,8 +121,11 @@ def interpret(question: str, parent: Analysis, dataset: DatasetState,
         reply = caller(SYSTEM_PROMPT, build_prompt(question, parent, dataset, catalog))
         intent = Intent.model_validate(reply.model_dump() if isinstance(reply, BaseModel)
                                        else reply)
-    except Exception:  # any provider or parsing failure
+    except ValueError:  # a malformed reply, including validation errors
         return Clarification("I could not interpret that request. Please rephrase it.")
+    except Exception as exc:  # timeout, rate limit, credentials
+        raise ProviderUnavailable("The AI provider is unavailable or not configured. "
+                                  "Nothing was changed; try again shortly.") from exc
     return apply_intent(parent, intent, dataset, catalog, data, relationships)
 
 

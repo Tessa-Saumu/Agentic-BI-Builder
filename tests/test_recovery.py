@@ -85,6 +85,14 @@ def test_follow_up_fault_is_terminal_and_changes_nothing(app, monkeypatch, caplo
     assert retry.result["status"] == "succeeded"
 
 
+@pytest.mark.parametrize("fault", ["provider timeout", "rate limit"])
+def test_provider_outage_offers_a_retry_not_a_rephrase(app, monkeypatch, fault):
+    FAULTS[fault](app, monkeypatch)
+    job = app.ask(app.root_id, "only the UK")
+    assert job.status == "failed"
+    assert "provider is unavailable" in job.error.message and "try again" in job.error.message
+
+
 @pytest.mark.parametrize("target,error", [
     ("exploration.publish.write_curated", RuntimeError(SECRET)),
     ("exploration.publish.write_curated", OSError(SECRET)),
