@@ -29,3 +29,6 @@
 | 2026-12-22 | #21 | Refuse revenue or order claims without supporting columns | A model label must not invent data |
 | 2026-12-22 | #21 | Keep a key-free fallback proposer | Demo and tests work without a provider |
 | 2026-12-22 | #21 | Generate roots once per session | Repeated calls do not duplicate history |
+| 2026-12-22 | #24 | The model returns explicit operations; code applies them to the parent analysis | Untargeted state cannot be changed by the model |
+| 2026-12-22 | #24 | A comparison on a filtered field moves that filter into the left cohort | A shared filter would leave the other cohort empty |
+| 2026-12-22 | #24 | Several plausible revenue or order columns lead to clarification | Never guess a metric definition |

@@ -44,3 +44,7 @@
 - Added `exploration/initial.py` with injected proposers (`proposals.py` LLM, `heuristics.py` key-free fallback).
 - Added minimal safe SQL generation and read-only execution (`planner.py`, `execution.py`).
 - Added `tests/test_initial_analyses.py` and `tests/test_query_planner.py`.
+
+### #24 Parse conversational requests into validated state transitions
+- `exploration/intent.py`: structured intent operations and a pure `apply_intent` returning a plan, clarification or unsupported outcome.
+- `exploration/catalog.py`: `revenue`, `orders` and `revenue_per_order` metrics, offered only when unambiguous.
