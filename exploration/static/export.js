@@ -7,6 +7,7 @@ let order = [];             // saved ids in export order
 const picked = new Set();
 let report = "My report";
 let outcome = null;         // the last export result or failure
+let downloadable = false;   // a failed export keeps the previous download
 
 export function saved(container, context) {
   const { sessionId, session } = context;
@@ -15,6 +16,7 @@ export function saved(container, context) {
     order = [];
     picked.clear();
     outcome = null;
+    downloadable = false;
   }
   const nodes = new Map(session.analyses.filter((n) => n.saved).map((n) => [n.analysis_id, n]));
   order = [...order.filter((id) => nodes.has(id)), ...[...nodes.keys()].filter((id) => !order.includes(id))];
@@ -66,8 +68,9 @@ export function saved(container, context) {
           request_id: crypto.randomUUID(), expected_revision: context.revision() }));
         if (job.status === "failed") throw new Error(job.error.message);
         outcome = job.result;
+        if (outcome.spec_id) downloadable = true;
       } catch (error) {
-        outcome = { message: `Export failed: ${error.message}` };
+        outcome = { message: `Export failed: ${error.message} Use Export selected to retry.` };
       }
       if (owner === sessionId) redraw();
     } }, el("label", { for: "report-title" }, "Report title"), title, submit),
@@ -76,6 +79,10 @@ export function saved(container, context) {
 
 function result(sessionId, nodes) {
   const box = el("div", { id: "export-result", role: "status" });
+  if (downloadable) {
+    box.append(el("a", { href: `/api/sessions/${sessionId}/exports/download`, download: "" },
+      "Download Power BI project (.zip)"), el("br"));
+  }
   if (!outcome) return box;
   if (outcome.message) box.append(outcome.message);
   else if (outcome.diagnostics.length) {

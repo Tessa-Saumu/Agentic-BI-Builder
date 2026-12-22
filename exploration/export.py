@@ -114,7 +114,7 @@ class ExportSpecStore:
     def save(self, spec: ExportSpec) -> Path:
         path = self._path(spec.session_id, spec.content_hash)
         path.parent.mkdir(parents=True, exist_ok=True)
-        partial = path.with_suffix(f".{uuid.uuid4().hex}.partial")
+        partial = path.with_name(f"{uuid.uuid4().hex[:8]}.partial")
         partial.write_text(spec.model_dump_json(indent=2), encoding="utf-8")
         os.replace(partial, path)
         return path
@@ -132,14 +132,16 @@ class ExportSpecStore:
     def _path(self, session_id: str, content_hash: str) -> Path:
         if not content_hash.isalnum():
             raise NotFound(f"invalid specification id {content_hash!r}")
-        return session_dir(self._root, session_id) / "exports" / f"{content_hash}.json"
+        # A shortened file name keeps the path within the Windows limit.
+        return session_dir(self._root, session_id) / "exports" / f"{content_hash[:24]}.json"
 
 
 class ExportHandler:
     """Freezes at submission; the returned job works only from the frozen spec."""
 
     def __init__(self, repository: ExplorationRepository, results: ResultStore,
-                 specs: ExportSpecStore):
+                 specs: ExportSpecStore, publish: Callable[[ExportSpec], object] | None = None):
+        self._publish = publish
         self._repository = repository
         self._results = results
         self._specs = specs
@@ -159,5 +161,12 @@ class ExportHandler:
         return lambda: self.run(spec)
 
     def run(self, spec: ExportSpec) -> dict:
+        if self._publish:
+            try:
+                self._publish(spec)
+            except ExportBlocked as exc:
+                return {"spec_id": None, "diagnostics": [d.model_dump() for d in exc.diagnostics]}
+            except OSError as exc:  # no paths in the message
+                raise ExplorationError("The project could not be written. Try again.") from exc
         return {"spec_id": spec.content_hash, "diagnostics": [],
                 "analysis_ids": [i.analysis.analysis_id for i in spec.items]}

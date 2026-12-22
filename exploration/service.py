@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import uuid
+from pathlib import Path
 from typing import Callable
 
 from exploration.contracts import (AnalysisView, ExportRequest, JobRequest, JobStatus,
@@ -31,7 +32,9 @@ class ExplorationService:
     def __init__(self, repository: ExplorationRepository, ingestion: IngestionService,
                  initial: InitialAnalysisService, results: ResultStore, jobs: JobRunner,
                  transition: Handler | None = None, export: Callable | None = None,
-                 limits: Limits = Limits(), specs: ExportSpecStore | None = None):
+                 limits: Limits = Limits(), specs: ExportSpecStore | None = None,
+                 download: Callable[[str], Path] | None = None):
+        self._download = download
         self._repository = repository
         self._ingestion = ingestion
         self._initial = initial
@@ -132,6 +135,12 @@ class ExplorationService:
 
     def export(self, request: ExportRequest) -> JobStatus:
         return self._submit(request, self._export, "export", request.analysis_ids)
+
+    def download(self, session_id: str) -> Path:
+        self._repository.get_session(session_id)
+        if self._download is None:
+            raise NotFound("export is not available")
+        return self._download(session_id)
 
     def export_spec(self, session_id: str, spec_id: str) -> ExportSpec:
         self._repository.get_session(session_id)

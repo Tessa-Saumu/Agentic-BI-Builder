@@ -7,7 +7,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -122,6 +122,11 @@ def create_app(service: ExplorationService) -> FastAPI:
     def export(session_id: str, body: ExportRequest):
         _same(session_id, body.session_id)
         return service.export(body)
+
+    @app.get(base + "/exports/download")
+    def download(session_id: str):
+        return FileResponse(service.download(session_id), media_type="application/zip",
+                            filename="powerbi-project.zip")
 
     @app.get(base + "/exports/specs/{spec_id}")
     def export_spec(session_id: str, spec_id: str):

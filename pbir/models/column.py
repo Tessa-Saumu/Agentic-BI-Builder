@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from pbir.models.common import new_guid
 
-DaxType = Literal["dateTime", "string", "int64", "decimal"]
+DaxType = Literal["dateTime", "string", "int64", "decimal", "double"]
 SummarizeBy = Literal["none", "sum", "average", "count"]
 
 
