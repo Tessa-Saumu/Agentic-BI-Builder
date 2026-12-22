@@ -1,9 +1,8 @@
 """SQL generation: quoting, bound parameters, date buckets, read-only execution."""
-import sqlite3
-
 import pytest
 
 from exploration.datasource import DataSource, build_database
+from exploration.errors import QueryRejected
 from exploration.execution import execute
 from exploration.models import (ColumnOperand, ColumnSchema, DatasetState, Dimension,
                                 FieldRef, Metric, TableSchema)
@@ -46,5 +45,5 @@ def test_buckets_with_quoted_identifiers_and_bound_formats(data, bucket, expecte
 def test_execution_cannot_write(data):
     plan = Plan(ExecutedQuery(sql="DELETE FROM data"), ())
 
-    with pytest.raises(sqlite3.OperationalError, match="readonly"):
+    with pytest.raises(QueryRejected):
         execute(data, plan)

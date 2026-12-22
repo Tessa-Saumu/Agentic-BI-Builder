@@ -32,6 +32,10 @@
 | 2026-12-22 | #24 | The model returns explicit operations; code applies them to the parent analysis | Untargeted state cannot be changed by the model |
 | 2026-12-22 | #24 | A comparison on a filtered field moves that filter into the left cohort | A shared filter would leave the other cohort empty |
 | 2026-12-22 | #24 | Several plausible revenue or order columns lead to clarification | Never guess a metric definition |
+| 2026-12-22 | #25 | A repair must keep every SQL token; only layout, keyword case and a final semicolon may differ | Any wider rule could change the question that is answered |
+| 2026-12-22 | #25 | Ratio numerators keep rows without an order id (reverses the #21 behaviour) | #25 defines revenue per order as total revenue divided by distinct non-null orders |
+| 2026-12-22 | #25 | Oversized results fail instead of being truncated | Statistics must never use partial data |
+| 2026-12-22 | #25 | Date-only bounds compare whole days; timestamps with offsets compare in UTC | Deterministic date filtering |
 | 2026-12-22 | #22 | FastAPI with uvicorn, sync handlers, a two-worker thread pool for long jobs | Minimal stack that reuses pydantic contracts; business logic stays framework free |
 | 2026-12-22 | #22 | Job status is held in memory; persisted active runs are failed at startup | A job cannot outlive its process, so nothing should claim it can |
 | 2026-12-22 | #23 | Vanilla ES modules and hand-drawn SVG charts, no build step or CDN | Works offline and data only reaches the page as text |

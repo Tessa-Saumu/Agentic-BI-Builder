@@ -69,7 +69,7 @@ def test_sales_gives_revenue_orders_and_average_order_value(tmp_path):
     rows = rows_by_title(outcome, repo, results)
     assert rows["Revenue by month"] == (("2026-01", 40), ("2026-02", 130))
     assert rows["Orders by month"] == (("2026-01", 1), ("2026-02", 1))
-    assert rows["Average order value"] == ((35.0,),)  # the row without an id is excluded
+    assert rows["Average order value"] == ((85.0,),)  # total revenue 170 over two distinct orders
     assert len(outcome.analyses) == 5 and outcome.domain == "sales"
     assert_complete_roots(outcome, repo, results)
 
