@@ -29,6 +29,8 @@ python-dotenv~=1.2
 # Testing
 pytest~=9.1
 httpx~=0.28
+# Browser tests use the installed Microsoft Edge; they skip without it
+playwright~=1.66
 
 # Dev extras (notebooks)
 jupyter~=1.1
