@@ -43,3 +43,19 @@ class ResultCorrupt(ExplorationError):
 
 class VisualizationError(ExplorationError):
     """The specification does not fit the result it is bound to."""
+
+
+class QueryError(ExplorationError):
+    """The query produced no result."""
+
+
+class QueryRejected(QueryError):
+    """The query is outside the read-only allowlist or changes the intent."""
+
+
+class QueryTimeout(QueryError):
+    """The query exceeded its time limit."""
+
+
+class ResultTooLarge(QueryError):
+    """The complete result exceeds the row or byte limit; nothing is truncated."""

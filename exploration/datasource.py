@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import sqlite3
+import time
 from contextlib import closing
 from pathlib import Path
+
+from exploration.errors import QueryRejected, QueryTimeout, ResultTooLarge
 
 TABLE = "data"
 _SQL_TYPES = {"integer": "INTEGER", "float": "REAL", "boolean": "INTEGER",
@@ -12,6 +15,16 @@ _SQL_TYPES = {"integer": "INTEGER", "float": "REAL", "boolean": "INTEGER",
 
 def quote(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
+
+
+_FUNCTIONS = {"sum", "avg", "min", "max", "count", "strftime", "date", "datetime", "nullif"}
+
+
+def _authorize(action, first, second, database, source) -> int:
+    allowed = (action == sqlite3.SQLITE_SELECT
+               or (action == sqlite3.SQLITE_READ and first == TABLE)
+               or (action == sqlite3.SQLITE_FUNCTION and second.lower() in _FUNCTIONS))
+    return sqlite3.SQLITE_OK if allowed else sqlite3.SQLITE_DENY
 
 
 def build_database(path: Path, names: list[str], types: list[str], columns: list[list]) -> None:
@@ -24,18 +37,44 @@ def build_database(path: Path, names: list[str], types: list[str], columns: list
 
 
 class DataSource:
-    """Read-only queries, one connection per call."""
+    """Read-only, allowlisted and bounded queries, one connection per call."""
 
-    def __init__(self, path: Path, max_page_rows: int):
+    def __init__(self, path: Path, max_page_rows: int, *, timeout_seconds: float = 10.0,
+                 max_rows: int = 100_000, max_bytes: int = 50_000_000):
         self.path = Path(path)
         self._max_page_rows = max_page_rows
+        self._timeout, self._max_rows, self._max_bytes = timeout_seconds, max_rows, max_bytes
 
     def query(self, sql: str, params: tuple = ()) -> tuple[tuple[str, ...], list[tuple]]:
-        """Column names and every result row."""
+        """Column names and every result row, or an explicit error."""
         uri = f"{self.path.resolve().as_uri()}?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as conn:
-            cursor = conn.execute(sql, params)
-            return tuple(d[0] for d in cursor.description), cursor.fetchall()
+            conn.set_authorizer(_authorize)
+            deadline = time.monotonic() + self._timeout
+            conn.set_progress_handler(lambda: time.monotonic() >= deadline, 100)
+            try:
+                cursor = conn.execute(sql, params)
+                if cursor.description is None:
+                    raise QueryRejected("only SELECT statements are allowed")
+                return tuple(d[0] for d in cursor.description), self._fetch(cursor)
+            except (sqlite3.Error, sqlite3.Warning) as exc:
+                message = str(exc)
+                if "interrupted" in message:
+                    raise QueryTimeout(f"query exceeded {self._timeout} seconds") from exc
+                if any(t in message for t in ("not authorized", "prohibited",
+                                              "one statement at a time")):
+                    raise QueryRejected(message) from exc
+                raise
+
+    def _fetch(self, cursor) -> list[tuple]:
+        rows, size = [], 0
+        for row in cursor:
+            rows.append(row)
+            size += sum(len(v) if isinstance(v, (str, bytes)) else 8 for v in row)
+            if len(rows) > self._max_rows or size > self._max_bytes:
+                raise ResultTooLarge(f"result exceeds {self._max_rows} rows or "
+                                     f"{self._max_bytes} bytes; narrow the question")
+        return rows
 
     def page(self, table: str, offset: int, limit: int) -> list[tuple]:
         """Rows of a table in file order; `limit` is capped."""

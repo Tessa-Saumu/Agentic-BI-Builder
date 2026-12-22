@@ -10,7 +10,7 @@ from typing import Sequence
 
 from exploration.datasource import quote
 from exploration.models import (ColumnOperand, DatasetState, Dimension, ExecutedQuery,
-                                FieldRef, Metric, ResultColumn, Sort)
+                                FieldRef, Filter, Metric, ResultColumn, Sort)
 from exploration.visualization import dimension_column
 
 _FORMATS = {"day": "%Y-%m-%d", "month": "%Y-%m", "year": "%Y"}
@@ -23,10 +23,12 @@ class Plan:
 
 
 def plan_query(dataset: DatasetState, metrics: Sequence[Metric],
-               dimensions: Sequence[Dimension] = (), sorts: Sequence[Sort] = ()) -> Plan:
-    for item in (*dimensions, *metrics):
+               dimensions: Sequence[Dimension] = (), sorts: Sequence[Sort] = (),
+               filters: Sequence[Filter] = (), limit: int | None = None) -> Plan:
+    for item in (*dimensions, *metrics, *filters):
         item.check(dataset)
     tables = {f.table for f in _fields(dimensions, metrics)}
+    tables |= {f.field.table for f in filters}
     if len(tables) != 1:
         raise ValueError("a query reads exactly one table")
     selects, columns, params, names = [], [], [], {}
@@ -42,12 +44,22 @@ def plan_query(dataset: DatasetState, metrics: Sequence[Metric],
         selects.append(f"{_aggregate(metric)} AS {quote(metric.id)}")
         columns.append(ResultColumn(name=metric.id, type=_result_type(dataset, metric)))
     sql = f"SELECT {', '.join(selects)} FROM {quote(tables.pop())}"
-    if dimensions:
+    if filters:
+        clauses = [_condition(dataset, f) for f in filters]
+        sql += " WHERE " + " AND ".join(clause for clause, _ in clauses)
+        params += [value for _, bound in clauses for value in bound]
+    if not dimensions:
+        sql += " GROUP BY NULL"  # no matching rows gives no result row, not zeros
+    else:
         sql += " GROUP BY " + ", ".join(str(i + 1) for i in range(len(dimensions)))
-        order = [f"{quote(names[s.by])} {s.direction.upper()}" for s in sorts]
+        order = [f"{quote(names[s.by])} {s.direction.upper()} NULLS LAST"
+                 for s in sorts]
         order += [f"{quote(names[d.field])} ASC" for d in dimensions
                   if d.field not in [s.by for s in sorts]]  # stable tie-break
         sql += " ORDER BY " + ", ".join(order)
+    if limit is not None:
+        sql += " LIMIT ?"
+        params.append(limit)
     return Plan(ExecutedQuery(sql=sql, params=tuple(params)), tuple(columns))
 
 
@@ -60,6 +72,28 @@ def _fields(dimensions, metrics) -> list[FieldRef]:
             fields += ([operand.field] if isinstance(operand, ColumnOperand)
                        else [operand.left, operand.right])
     return fields
+
+
+_COMPARE = {"eq": "=", "ne": "<>", "gt": ">", "gte": ">=", "lt": "<", "lte": "<="}
+
+
+def _condition(dataset: DatasetState, item: Filter) -> tuple[str, list]:
+    """One WHERE clause. Comparisons never match nulls; use is_null for those."""
+    column = quote(item.field.column)
+    if item.op in ("is_null", "not_null"):
+        return f"{column} IS {'NOT ' if item.op == 'not_null' else ''}NULL", []
+    values = list(item.value) if isinstance(item.value, tuple) else [item.value]
+    mark = "?"
+    if dataset.column_type(item.field) == "datetime":
+        # A date-only bound covers the whole day; offsets are converted to UTC.
+        kind = "date" if all(len(v) == 10 for v in values) else "datetime"
+        column, mark = f"{kind}({column})", f"{kind}(?)"
+    if item.op == "between":
+        return f"{column} BETWEEN {mark} AND {mark}", values
+    if item.op in ("in", "not_in"):
+        keyword = "NOT IN" if item.op == "not_in" else "IN"
+        return f"{column} {keyword} ({', '.join([mark] * len(values))})", values
+    return f"{column} {_COMPARE[item.op]} {mark}", values
 
 
 def _bucket(dimension: Dimension) -> tuple[str, list[str]]:

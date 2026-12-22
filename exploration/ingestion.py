@@ -147,7 +147,10 @@ class IngestionService:
         folder = session_dir(self._root, session_id)
         loaded = LoadedDataset(
             manifest.dataset, manifest.profile, manifest.original_name, folder / SOURCE,
-            DataSource(folder / DATABASE, self._limits.max_page_rows))
+            DataSource(folder / DATABASE, self._limits.max_page_rows,
+                       timeout_seconds=self._limits.query_timeout_seconds,
+                       max_rows=self._limits.max_result_rows,
+                       max_bytes=self._limits.max_result_bytes))
         self._loaded[session_id] = loaded
         return loaded
 

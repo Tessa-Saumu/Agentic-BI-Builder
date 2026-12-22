@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from agent.llm_client import call_llm
 from exploration.catalog import MetricCatalog
 from exploration.datasource import DataSource, quote
+from exploration.errors import QueryError
 from exploration.models import (Analysis, Anomaly, Cohort, ColumnOperand, Comparison,
                                 DatasetState, Dimension, FieldRef, Filter, FilterOp, Metric,
                                 NoMode, ProductOperand, Sort, Trend)
@@ -130,7 +131,7 @@ def apply_intent(parent: Analysis, intent: Intent, dataset: DatasetState,
         return Clarification(intent.message or "What would you like to change?")
     try:
         return _Change(parent, dataset, catalog, data).apply(intent.operations)
-    except _Ask as exc:
+    except (_Ask, QueryError) as exc:
         return Clarification(str(exc))
     except ValueError as exc:
         return Unsupported(str(exc))

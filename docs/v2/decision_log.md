@@ -32,3 +32,7 @@
 | 2026-12-22 | #24 | The model returns explicit operations; code applies them to the parent analysis | Untargeted state cannot be changed by the model |
 | 2026-12-22 | #24 | A comparison on a filtered field moves that filter into the left cohort | A shared filter would leave the other cohort empty |
 | 2026-12-22 | #24 | Several plausible revenue or order columns lead to clarification | Never guess a metric definition |
+| 2026-12-22 | #25 | A repair must keep every SQL token; only layout, keyword case and a final semicolon may differ | Any wider rule could change the question that is answered |
+| 2026-12-22 | #25 | Rows without an order id are excluded from both sides of a ratio | The numerator must cover the same orders as the denominator |
+| 2026-12-22 | #25 | Oversized results fail instead of being truncated | Statistics must never use partial data |
+| 2026-12-22 | #25 | Date-only bounds compare whole days; timestamps with offsets compare in UTC | Deterministic date filtering |
