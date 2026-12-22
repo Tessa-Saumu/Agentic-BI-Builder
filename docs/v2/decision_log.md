@@ -45,3 +45,6 @@
 | 2026-12-22 | #26 | Clarification, unsupported and empty results finish the job normally and carry the outcome in the job result; errors fail the job | The UI can tell a question from a failure |
 | 2026-12-22 | #26 | No SQL repairer is wired in the application | The graph accepts one (single attempt); no live provider repair was built or checked |
 
+| 2026-12-22 | #29 | Relative delta is (left - right) / right, a fraction, and is null for a zero or negative baseline, with a status | A negative baseline flips the sign and misleads; the absolute delta is still given |
+| 2026-12-22 | #29 | A baseline cohort includes the selected group unless its filters exclude it, and the result records which | The default "All" baseline is the overall total |
+| 2026-12-22 | #29 | A bucket reaching outside a side's covered days is marked incomplete; the caller supplies coverage | The tool cannot infer completeness from aggregated rows |

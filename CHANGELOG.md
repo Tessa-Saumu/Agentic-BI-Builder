@@ -69,3 +69,7 @@
 - The web UI shows outcome messages and opens the new child.
 - Added `ResultStore.delete` to remove a staged result when a run does not commit.
 
+
+### #29 Aligned comparisons
+- Added `analysis_tools/comparison.py`: key-aligned segment, period and baseline comparisons of one metric, with missing and incomplete-period markers and chart series.
+- Added `effective_filters`, which replaces shared filters on the compared field with each cohort's filters.
