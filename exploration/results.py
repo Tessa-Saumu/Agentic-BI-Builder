@@ -75,6 +75,10 @@ class ResultStore:
         """A bounded sample for prompts, never for calculations."""
         return self.page(session_id, reference, dataset, 0, self._limits.preview_rows)
 
+    def delete(self, session_id: str, reference: ResultReference) -> None:
+        """Remove one staged result that no analysis references."""
+        self._path(session_id, reference.result_id).unlink(missing_ok=True)
+
     def prune(self, session_id: str, keep: set[str]) -> None:
         """Delete results whose ids are not in `keep`."""
         for path in (session_dir(self._root, session_id) / "results").glob("*"):

@@ -62,3 +62,10 @@
 ### #23 Three-region exploration workspace
 - Static vanilla JS workspace with upload, history tree, charts and tables, details, rename, pin and unpin, and conversational input.
 - Browser tests with Playwright on Microsoft Edge, skipped when unavailable.
+
+### #26 Exploration graph
+- Added `exploration/graph.py`, a LangGraph workflow that turns a follow-up into one child analysis, or a recorded failed, clarification or unsupported outcome.
+- Wired it into the service; `--test-backend` uses a keyword interpreter (`exploration/test_interpreter.py`).
+- The web UI shows outcome messages and opens the new child.
+- Added `ResultStore.delete` to remove a staged result when a run does not commit.
+
