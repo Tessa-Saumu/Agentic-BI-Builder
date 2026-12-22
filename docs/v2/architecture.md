@@ -32,3 +32,10 @@ A stage validates its own input and does not repair another stage's output.
 | v2 export (default) | 1 | true |
 
 The v1 adapter translates KPI SQL to DAX, records per-KPI translation errors on `AgentState.errors`, and leaves serialisation to `write_pbip`, as in v1.0.0.
+
+## Exploration state (`exploration/models.py`)
+
+- `Analysis` is a frozen, completed snapshot. Runs that fail or need clarification are `StateTransition` records, not analyses.
+- `AnalysisMeta` (title, saved) and `ExplorationSession.current_analysis_id` are metadata and never change a calculation.
+- `ExplorationSession` validates lineage, dataset version and field types, and owns those errors.
+- `Comparison` cohort filters are added to the shared `Analysis.filters`, which apply to both sides.
