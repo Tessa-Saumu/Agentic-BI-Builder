@@ -14,11 +14,15 @@ _PREFERRED = ("income", "salary", "satisfaction", "age", "years", "score", "rati
 _ID = re.compile(r"(Id|ID|_id|No|Number|Code)$|^id$")
 
 
-def _named(profile: DataProfile, names, kinds=None) -> str | None:
-    """First usable column whose normalised name is in `names`, in priority order."""
+def matching(profile: DataProfile, names, kinds=None) -> list[str]:
+    """Usable columns whose normalised name is in `names`, in priority order."""
     found = {re.sub(r"[^a-z0-9]", "", c.lower()): c for c, p in profile.columns.items()
              if not p.is_all_null and (kinds is None or p.inferred_dtype in kinds)}
-    return next((found[n] for n in names if n in found), None)
+    return [found[n] for n in names if n in found]
+
+
+def _named(profile: DataProfile, names, kinds=None) -> str | None:
+    return next(iter(matching(profile, names, kinds)), None)
 
 
 def revenue_columns(profile: DataProfile) -> tuple[str, str | None] | None:
