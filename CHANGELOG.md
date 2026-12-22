@@ -20,3 +20,10 @@
 - Added `exploration/models.py` with frozen analysis snapshots, stable metric ids, typed metrics, filters and analytical modes, and a validated session aggregate.
 - Added `tests/test_exploration_models.py`.
 - `comparison` is its own `Analysis` field, so it can be combined with trend or anomaly mode.
+
+### #18 Persist exploration history with branching, rename and pin
+
+- Added `exploration/repository.py` (protocol and SQLite implementation), `database.py` (versioned schema), `errors.py` and `fingerprint.py`.
+- Request ids make retries safe, revision checks reject stale writes, and child insert plus selection is one transaction.
+- Run states are persisted and unfinished runs can be failed after a restart.
+- Added `tests/test_exploration_repository.py`.

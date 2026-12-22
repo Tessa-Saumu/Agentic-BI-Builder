@@ -12,3 +12,7 @@
 | 2026-12-22 | #17 | Cohort filters are held apart from shared filters | #29 needs both effective scopes |
 | 2026-12-22 | #17 | Session changes return a new validated session | A rejected change cannot leave a half-updated object |
 | 2026-12-22 | #17 | `Analysis.comparison` is separate from `mode` (none, trend, anomaly) | #17 lists them separately and #30 needs comparison with trend or anomaly |
+| 2026-12-22 | #18 | One SQLite connection per operation | Web handlers run in threads and Windows locks open files |
+| 2026-12-22 | #18 | Validate only the new node on write | The aggregate is still validated on read |
+| 2026-12-22 | #18 | Branching is child creation from any earlier node | No separate branch record is needed |
+| 2026-12-22 | #18 | Rename and pin do not change the revision | They cannot make a submission stale |
