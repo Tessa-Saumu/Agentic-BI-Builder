@@ -63,3 +63,5 @@
 | 2026-12-22 | #30 | Comparison, trend and anomaly drop the inherited sort and row limit | Tools need complete data in key order |
 | 2026-12-22 | #30 | Trend and anomaly require one bucketed date or numeric dimension | Order is otherwise undefined |
 | 2026-12-22 | #30 | Interpretation text is templated from tool statistics | Deterministic and testable, no model call |
+| 2026-12-22 | #31 | Freeze the export specification when the request is submitted | Later title or pin changes cannot alter an in-flight export |
+| 2026-12-22 | #31 | Only pinned analyses can be exported; nothing else is appended | Saved history and export selection stay separate |
