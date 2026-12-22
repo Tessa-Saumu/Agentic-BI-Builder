@@ -50,3 +50,13 @@ The v1 adapter translates KPI SQL to DAX, records per-KPI translation errors on 
 - Analysis payloads are immutable (enforced by a trigger). Titles and saved flags are separate columns.
 - Result references live in the analysis payload for the lifetime of the database. `check_source` raises `SourceMissing` or `SourceChanged` instead of reusing results for other data.
 - `list_sessions` is for the local application and must not be exposed to a session. There is no authentication.
+
+## Ingestion and results
+
+`exploration/ingestion.py` stores one dataset per session in `sessions/s-<id>/`: the retained `source.csv`, `manifest.json` (original name, dataset, profile) and a derived `data.sqlite` with table `data`. An upload is staged and moved into place, so a rejected one leaves nothing.
+
+- Only an empty field is null. Values are not trimmed; column names are.
+- A column is integer, float, boolean or ISO datetime only if every non-null value converts without loss. Otherwise it is string. Leading zeros and time zones stay strings.
+- Duplicate (case-insensitive) or blank column names, ragged rows, non-UTF-8 text and limit breaches are rejected. Limits are in `exploration/settings.py`.
+
+`exploration/results.py` stores every ordered row of a result with its schema, row count, query hash, source fingerprint and checksum. `rows` returns the complete result; `preview` is for prompts only. No chart sampling exists. Source files and referenced results are kept as long as the history; `cleanup` removes only the derived database and unreferenced results.

@@ -27,3 +27,9 @@
 - Request ids make retries safe, revision checks reject stale writes, and child insert plus selection is one transaction.
 - Run states are persisted and unfinished runs can be failed after a restart.
 - Added `tests/test_exploration_repository.py`.
+
+### #19 Session-scoped CSV ingestion and complete result storage
+
+- Added strict, lossless CSV ingestion with retained source, fingerprint, profile (reusing the v1 profiler) and a per-session SQLite data source.
+- Added full result storage with checksum and source verification, paged reads and a separate bounded preview.
+- Added `tests/test_exploration_ingestion.py` and `tests/test_exploration_results.py`.

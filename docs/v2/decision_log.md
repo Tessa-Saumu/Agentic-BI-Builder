@@ -16,3 +16,8 @@
 | 2026-12-22 | #18 | Validate only the new node on write | The aggregate is still validated on read |
 | 2026-12-22 | #18 | Branching is child creation from any earlier node | No separate branch record is needed |
 | 2026-12-22 | #18 | Rename and pin do not change the revision | They cannot make a submission stale |
+| 2026-12-22 | #19 | Parse CSV text strictly and type columns only when lossless | pandas defaults turn text such as "NA" into null and accept ragged rows |
+| 2026-12-22 | #19 | Only ISO dates without a time zone are datetime | Avoids guessing day/month order or converting zones |
+| 2026-12-22 | #19 | One dataset per session; `DatasetState` keeps a table tuple | #34 adds several CSVs |
+| 2026-12-22 | #19 | Store results as JSON lines files with a SHA-256 checksum | Complete ordered rows with a simple integrity check |
+| 2026-12-22 | #19 | No chart sampling | Nothing needs it yet; calculations always read full rows |
