@@ -69,3 +69,6 @@
 - The web UI shows outcome messages and opens the new child.
 - Added `ResultStore.delete` to remove a staged result when a run does not commit.
 
+
+### #27 Trend analysis tool
+- Added `analysis_tools/trend.py`: per-series least-squares slope over elapsed time, per-period changes with explicit statuses, chart bindings and supporting rows. Not wired into the graph (#30).
