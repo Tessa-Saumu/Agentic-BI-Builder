@@ -7,7 +7,8 @@ from typing import Callable, Sequence
 
 from exploration.export import Diagnostic, ExportBlocked, ExportSpec
 from exploration.models import Analysis, ColumnOperand, Filter, Metric
-from exploration.visualization import VisualizationSpec, from_ref
+from exploration.relationships import Relationship, relationship_problems
+from exploration.visualization import VisualizationSpec, dimension_columns, from_ref
 
 Rows = Sequence[Sequence]
 ReadRows = Callable[[Analysis], Rows]
@@ -46,12 +47,18 @@ class MappedVisual:
     measures: tuple[str, ...] = ()
     columns: tuple[str, ...] = ()               # table visuals: plain columns
     sort: tuple[tuple[str, bool, str], ...] = ()  # (field, is_measure, asc|desc)
+    # Columns of related tables: (name used above, table, column).
+    sources: tuple[tuple[str, str, str], ...] = ()
+
+    def column(self, name: str) -> tuple[str, str]:
+        return next(((t, c) for n, t, c in self.sources if n == name), (self.table, name))
 
 
 @dataclass
 class ExportModel:
     tables: list[MappedTable]
     visuals: list[MappedVisual]
+    relationships: list[Relationship] = field(default_factory=list)  # live tables only
 
 
 def stable_id(analysis_id: str) -> str:
@@ -68,8 +75,13 @@ def adapt(spec: ExportSpec, schema: dict[str, list[tuple[str, str]]],
         try:
             chart = from_ref(analysis.visualization)
             rows = [list(r) for r in read_rows(analysis)]
-            if _live(analysis, rows, read_column):
-                _map_live(model, analysis, item.title, chart, schema, names)
+            if _live(analysis, rows, item.joins, schema, read_column):
+                conflict = _relate(model, item.joins)
+                if conflict:
+                    problems.append(Diagnostic(analysis_id=analysis.analysis_id,
+                                               code="relationship_conflict", reason=conflict))
+                    continue
+                _map_live(model, analysis, item.title, chart, schema, names, item.joins)
             else:
                 _map_snapshot(model, spec, analysis, item.title, chart, rows, names)
         except Exception as exc:  # reported per analysis, never dropped
@@ -86,34 +98,75 @@ def _parts(metric: Metric) -> tuple[Metric, ...]:
     return (metric.numerator, metric.denominator) if metric.kind == "ratio" else (metric,)
 
 
-def _fields(analysis: Analysis):
+def _metric_fields(analysis: Analysis):
     for metric in analysis.metrics:
         for part in _parts(metric):
             operand = part.expression
             yield from ([operand.field] if isinstance(operand, ColumnOperand)
                         else [operand.left, operand.right])
+
+
+def _fields(analysis: Analysis):
+    yield from _metric_fields(analysis)
     yield from (d.field for d in analysis.dimensions)
     yield from (f.field for f in analysis.filters)
 
 
-def _live(analysis: Analysis, rows: list[list], read_column: ReadColumn) -> bool:
+def _relate(model: ExportModel, joins: Sequence[Relationship]) -> str | None:
+    """Add relationships, unless two model versions cannot be active together."""
+    merged = {r.id: r for r in (*model.relationships, *joins)}
+    sources = [r.from_field for r in merged.values()]
+    if len(sources) != len(set(sources)) or relationship_problems(list(merged.values())):
+        return ("its relationships conflict with those of another selected analysis; "
+                "export them separately")
+    model.relationships = list(merged.values())
+    return None
+
+
+def _fact(analysis: Analysis) -> str | None:
+    """The one table every metric reads, if there is one."""
+    tables = {f.table for f in _metric_fields(analysis)}
+    return tables.pop() if len(tables) == 1 else None
+
+
+def _exact(values: Sequence) -> bool:
+    """DAX ignores case and trailing spaces in text; SQL does not."""
+    distinct = set(v for v in values if v is not None)
+    if not any(isinstance(v, str) for v in distinct):
+        return True
+    return len({v.rstrip().casefold() for v in distinct}) == len(distinct)
+
+
+def _matched(join: Relationship, schema, read_column: ReadColumn) -> bool:
+    """Same key type and every key found, so Power BI adds no blank row."""
+    source, target = join.from_field, join.to_field
+    kinds = {dict(schema[f.table])[f.column] for f in (source, target)}
+    if len(kinds) != 1 or not kinds <= {"integer", "string"}:
+        return False
+    keys, found = (read_column(f.table, f.column) for f in (source, target))
+    return None not in keys and _exact(keys) and _exact(found) and set(keys) <= set(found)
+
+
+def _live(analysis: Analysis, rows: list[list], joins: Sequence[Relationship], schema,
+          read_column: ReadColumn) -> bool:
     if (analysis.mode.kind != "none" or analysis.comparison or analysis.limit is not None
             or analysis.tool_runs or any(d.bucket != "none" for d in analysis.dimensions)):
         return False
-    if len({f.table for f in _fields(analysis)}) != 1:
+    fact = _fact(analysis)
+    reached = {fact}
+    for join in joins:  # parents come before children
+        if join.from_field.table not in reached or not _matched(join, schema, read_column):
+            return False
+        reached.add(join.to_field.table)
+    if fact is None or any(f.table not in reached for f in _fields(analysis)):
         return False
     if any(value is None for row in rows for value in row):
         return False  # Power BI hides blank groups that the result shows
     types = {c.name: c.type for c in analysis.result.columns}
     if any(types[n] == "datetime" for n in types):
         return False
-    for ref in set(_fields(analysis)):
-        values = read_column(ref.table, ref.column)
-        if any(isinstance(v, str) for v in values):
-            distinct = set(v for v in values if v is not None)
-            # DAX ignores case and trailing spaces; SQL does not.
-            if len({v.rstrip().casefold() for v in distinct}) != len(distinct):
-                return False
+    if not all(_exact(read_column(f.table, f.column)) for f in set(_fields(analysis))):
+        return False
     return not any(isinstance(v, str) and f.op in ("gt", "gte", "lt", "lte", "between")
                    for f in analysis.filters
                    for v in (f.value if isinstance(f.value, tuple) else (f.value,)))
@@ -192,19 +245,28 @@ def _sorts(chart: VisualizationSpec, measures: dict[str, str]):
                  for s in chart.sort)
 
 
-def _map_live(model, analysis, title, chart, schema, names) -> None:
-    key = stable_id(analysis.analysis_id)
-    source = next(_fields(analysis)).table
-    table = next((t for t in model.tables if t.name == source), None)
+def _source(model, name: str, schema) -> MappedTable:
+    table = next((t for t in model.tables if t.name == name), None)
     if table is None:
-        table = MappedTable(source, "source", list(schema[source]))
+        table = MappedTable(name, "source", list(schema[name]))
         model.tables.append(table)
+    return table
+
+
+def _map_live(model, analysis, title, chart, schema, names, joins) -> None:
+    key = stable_id(analysis.analysis_id)
+    source = _fact(analysis)
+    table = _source(model, source, schema)
+    for join in joins:
+        _source(model, join.to_field.table, schema)
     measures = {}
     for binding in chart.measures:
         metric = next(m for m in analysis.metrics if m.id == binding.column)
         name = measures[binding.column] = _unique(_label(binding), key, names)
         table.measures.append(MappedMeasure(name, dax(metric, analysis.filters)))
-    keys = [d.field.column for d in analysis.dimensions]
+    keys = dimension_columns(analysis.dimensions)
+    sources = tuple((k, d.field.table, d.field.column)
+                    for k, d in zip(keys, analysis.dimensions))
     series = chart.series.column if chart.series else None
     category = chart.dimensions[0].column if chart.dimensions and chart.type != "table" else None
     model.visuals.append(MappedVisual(
@@ -212,7 +274,7 @@ def _map_live(model, analysis, title, chart, schema, names) -> None:
         table=source, route="live", category=category, series=series,
         measures=tuple(measures.values()),
         columns=tuple(keys) if chart.type == "table" else (),
-        sort=_sorts(chart, measures)))
+        sort=_sorts(chart, measures), sources=sources))
 
 
 # --- snapshot -------------------------------------------------------------
@@ -232,6 +294,11 @@ def _map_snapshot(model, spec, analysis, title, chart, rows, names) -> None:
                                or "saved query result",
                      "parameters": "; ".join(r.parameters_json for r in analysis.tool_runs)
                                    or analysis.query.model_dump_json()})
+    if analysis.relationship_ids:
+        table.annotations.update(
+            relationship_ids=", ".join(analysis.relationship_ids),
+            relationship_model_version=str(analysis.relationship_model_version),
+            executed_sql=analysis.query.sql)
     model.tables.append(table)
     at = [c for c, _ in columns]
     kind = chart.type

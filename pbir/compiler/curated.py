@@ -71,11 +71,14 @@ def validate(model: ExportModel) -> None:
         table = tables.get(visual.table)
         if table is None:
             raise InvalidExport(f"{visual.analysis_id}: unknown table {visual.table}")
-        columns = {c for c, _ in table.columns}
         used = [c for c in (visual.category, visual.series, *visual.columns) if c]
         used += [name for name, is_measure, _ in visual.sort if not is_measure]
         own = {m.name for m in table.measures}
-        missing = [c for c in used if c not in columns]
+        missing = []
+        for name in used:
+            owner, column = visual.column(name)
+            if column not in {c for c, _ in getattr(tables.get(owner), "columns", ())}:
+                missing.append(name)
         missing += [m for m in visual.measures if m not in own]
         if missing or not (visual.measures or visual.columns):
             raise InvalidExport(f"{visual.analysis_id}: unbound fields {missing}")
@@ -134,6 +137,17 @@ def model_tmdl(tables: Sequence[MappedTable]) -> str:
     return "\n".join([*lines, "", "ref cultureInfo en-US", ""])
 
 
+def relationships_tmdl(relationships) -> str:
+    """Many side to one side, filtering in one direction."""
+    def column(ref) -> str:
+        return f"{quote_name(ref.table)}.{quote_name(ref.column)}"
+
+    return "\n".join(
+        f"relationship {new_guid()}\n\tcrossFilteringBehavior: oneDirection\n"
+        f"\tfromColumn: {column(r.from_field)}\n\ttoColumn: {column(r.to_field)}\n"
+        for r in relationships)
+
+
 # --- report -----------------------------------------------------------------
 
 def visual_json(visual: MappedVisual, position: dict) -> dict:
@@ -143,18 +157,18 @@ def visual_json(visual: MappedVisual, position: dict) -> dict:
         state = {"Data": {"projections": measures}}
     elif visual.chart == "table":
         state = {"Values": {"projections":
-                            [column_projection(entity, c) for c in visual.columns] + measures}}
+                            [column_projection(*visual.column(c)) for c in visual.columns] + measures}}
     else:
         state = {"Category": {"projections": [
-            column_projection(entity, visual.category, active=True)]},
+            column_projection(*visual.column(visual.category), active=True)]},
             "Y": {"projections": measures}}
         if visual.series:
-            state["Series"] = {"projections": [column_projection(entity, visual.series)]}
+            state["Series"] = {"projections": [column_projection(*visual.column(visual.series))]}
     query: dict = {"queryState": state}
     sorts = visual.sort or (((visual.category, False, "asc"),) if visual.category else ())
     if sorts:
         query["sortDefinition"] = {"sort": [sort_entry(
-            entity, name, is_measure=is_measure,
+            *((entity, name) if is_measure else visual.column(name)), is_measure=is_measure,
             direction="Ascending" if direction == "asc" else "Descending")
             for name, is_measure, direction in sorts], "isDefaultSort": False}
     fields = [p["field"] for role in state.values() for p in role["projections"]]
@@ -234,12 +248,18 @@ def write_curated(model: ExportModel, name: str, root: Path, read_table) -> None
     _write(definition / "database.tmdl", fixed._DATABASE_TMDL)
     _write(definition / "model.tmdl", model_tmdl(model.tables))
     _write(definition / "expressions.tmdl", expressions_tmdl())
+    if model.relationships:
+        _write(definition / "relationships.tmdl", relationships_tmdl(model.relationships))
     for table in model.tables:
         _write(definition / "tables" / data_file(table.name).replace(".csv", ".tmdl"),
                table_tmdl(table))
         _write_csv(root / "data" / data_file(table.name), [c for c, _ in table.columns],
                    table.rows if table.rows is not None else read_table(table.name))
-    _write(root / "manifest.json", {"visuals": manifest})
+    _write(root / "manifest.json", {
+        "visuals": manifest,
+        "tables": [{"name": t.name, "kind": t.kind, "file": f"data/{data_file(t.name)}"}
+                   for t in model.tables],
+        "relationships": [r.id for r in model.relationships]})
     _write(root / "README.txt", _readme(name))
 
 
@@ -253,7 +273,9 @@ def _readme(name: str) -> str:
    You can also edit {name}.SemanticModel\\definition\\expressions.tmdl before opening.
 4. Choose Apply changes, then Refresh.
 
-Live visuals calculate from the source CSV files with DAX.
+The data folder holds one CSV file per table; all of them load through SourceFolder.
+Live visuals calculate from the source CSV files with DAX. Related source tables
+use many-to-one, single-direction relationships; snapshot tables are not related.
 Visuals marked "(snapshot)" show the saved result exactly and do not recalculate
 from the source; export again after the data changes. manifest.json lists which
 route each analysis took.
