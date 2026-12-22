@@ -6,24 +6,30 @@ from pathlib import Path
 
 import uvicorn
 
+from exploration.graph import ExplorationGraph
 from exploration.heuristics import fallback_proposer
 from exploration.ingestion import IngestionService
 from exploration.initial import InitialAnalysisService
+from exploration.intent import Caller, llm_caller
 from exploration.jobs import JobRunner
 from exploration.proposals import Proposer, llm_proposer
 from exploration.repository import SqliteExplorationRepository
 from exploration.results import ResultStore
 from exploration.service import ExplorationService
+from exploration.test_interpreter import keyword_caller
 from exploration.web import create_app
 
 
-def build_service(data_dir: Path, proposer: Proposer) -> ExplorationService:
+def build_service(data_dir: Path, proposer: Proposer,
+                  caller: Caller = llm_caller) -> ExplorationService:
     data_dir.mkdir(parents=True, exist_ok=True)
     repository = SqliteExplorationRepository(data_dir / "exploration.db")
     results = ResultStore(data_dir)
     ingestion = IngestionService(data_dir, repository, results)
     initial = InitialAnalysisService(proposer, repository, ingestion, results)
-    service = ExplorationService(repository, ingestion, initial, results, JobRunner())
+    graph = ExplorationGraph(repository, ingestion, results, caller)
+    service = ExplorationService(repository, ingestion, initial, results, JobRunner(),
+                                 transition=graph)
     service.recover()
     return service
 
@@ -33,10 +39,11 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--test-backend", action="store_true",
-                        help="deterministic proposals, no provider calls")
+                        help="deterministic proposals and interpretation, no provider calls")
     args = parser.parse_args()
     proposer = fallback_proposer if args.test_backend else llm_proposer
-    uvicorn.run(create_app(build_service(args.data_dir, proposer)),
+    caller = keyword_caller if args.test_backend else llm_caller
+    uvicorn.run(create_app(build_service(args.data_dir, proposer, caller)),
                 host="127.0.0.1", port=args.port)
 
 

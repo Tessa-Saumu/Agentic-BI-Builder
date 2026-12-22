@@ -125,8 +125,21 @@ $("ask").addEventListener("submit", async (event) => {
       session_id: owner, parent_analysis_id: chosen, message,
       request_id: crypto.randomUUID(), expected_revision: session.revision }));
     if (job.status === "failed") throw new Error(job.error.message);
+    const outcome = job.result;
+    if (outcome.status !== "succeeded") {
+      item.textContent = `${message}: ${outcome.message}`;
+      item.className = outcome.status === "failed" ? "error" : "";
+      return;
+    }
     item.textContent = `${message}: done`;
-    if (owner === sessionId) { session = await get(base()); drawTree(); } // never moves the selection
+    if (owner !== sessionId) return;
+    session = await get(base());
+    // Show the new child unless the user has since selected something else.
+    if (session.current_analysis_id === outcome.analysis_id) {
+      chosen = outcome.analysis_id;
+      drawTree();
+      await show(chosen);
+    } else drawTree();
   } catch (error) {
     item.textContent = `${message}: ${error.message}`;
     item.className = "error";

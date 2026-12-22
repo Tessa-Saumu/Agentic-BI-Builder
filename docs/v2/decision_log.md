@@ -40,3 +40,8 @@
 | 2026-12-22 | #22 | Job status is held in memory; persisted active runs are failed at startup | A job cannot outlive its process, so nothing should claim it can |
 | 2026-12-22 | #23 | Vanilla ES modules and hand-drawn SVG charts, no build step or CDN | Works offline and data only reaches the page as text |
 | 2026-12-22 | #23 | Session id is kept in the URL hash; current selection is read from the server | Reload restores state without browser storage |
+| 2026-12-22 | #26 | Trend, anomaly and comparison requests end as `unsupported` through an empty mode-to-tool dict | Their tools arrive in #27-#29; requests must not be dropped silently |
+| 2026-12-22 | #26 | A chart-only change reuses the parent result and records a child | No recalculation, lineage is kept |
+| 2026-12-22 | #26 | Clarification, unsupported and empty results finish the job normally and carry the outcome in the job result; errors fail the job | The UI can tell a question from a failure |
+| 2026-12-22 | #26 | No SQL repairer is wired in the application | The graph accepts one (single attempt); no live provider repair was built or checked |
+

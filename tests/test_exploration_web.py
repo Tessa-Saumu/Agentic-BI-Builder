@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from exploration.__main__ import build_service
 from exploration.heuristics import fallback_proposer
 from exploration.models import StateTransition
+from exploration.test_interpreter import keyword_caller
 from exploration.web import create_app
 
 SALES = (b"order_id,order_date,region,quantity,unit_price\n"
@@ -37,7 +38,7 @@ def upload(client, content=SALES, name="sales.csv"):
 
 @pytest.fixture
 def client(tmp_path):
-    return TestClient(create_app(build_service(tmp_path, fallback_proposer)))
+    return TestClient(create_app(build_service(tmp_path, fallback_proposer, keyword_caller)))
 
 
 def start(client):
@@ -57,7 +58,7 @@ def test_upload_history_paging_and_resume_after_restart(client, tmp_path):
     page = client.get(f"/api/sessions/{sid}/analyses/{aid}?limit=1").json()
     assert len(page["rows"]) == 1 and page["total_rows"] >= 1
     assert page["details"]["query"]["sql"]
-    again = TestClient(create_app(build_service(tmp_path, fallback_proposer)))
+    again = TestClient(create_app(build_service(tmp_path, fallback_proposer, keyword_caller)))
     assert again.get(f"/api/sessions/{sid}").json() == view
 
 
@@ -89,13 +90,13 @@ def test_invalid_and_cross_session_ids_are_rejected_with_stable_errors(client):
         assert set(response.json()["error"]) == {"code", "message", "correlation_id"}
 
 
-def test_transition_and_export_report_not_available_and_deduplicate(client):
+def test_transition_outcome_export_unavailable_and_deduplication(client):
     sid, view = start(client)
     url = f"/api/sessions/{sid}/transitions"
     body = job_body(sid, view, message="by region")
     first = client.post(url, json=body).json()
     done = wait(client, first)
-    assert done["status"] == "failed" and done["error"]["code"] == "not_available"
+    assert done["status"] == "succeeded" and done["result"]["status"] == "clarification"
     assert client.post(url, json=body).json()["correlation_id"] == first["correlation_id"]
     assert client.post(url, json={**body, "message": "x"}).status_code == 409
     assert client.post(url, json={**body, "request_id": "r2",
