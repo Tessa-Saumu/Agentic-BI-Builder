@@ -6,6 +6,7 @@ from pathlib import Path
 
 import uvicorn
 
+from exploration.export import ExportHandler, ExportSpecStore
 from exploration.graph import ExplorationGraph
 from exploration.heuristics import fallback_proposer
 from exploration.ingestion import IngestionService
@@ -28,8 +29,10 @@ def build_service(data_dir: Path, proposer: Proposer,
     ingestion = IngestionService(data_dir, repository, results)
     initial = InitialAnalysisService(proposer, repository, ingestion, results)
     graph = ExplorationGraph(repository, ingestion, results, caller)
+    specs = ExportSpecStore(data_dir)
     service = ExplorationService(repository, ingestion, initial, results, JobRunner(),
-                                 transition=graph)
+                                 transition=graph, specs=specs,
+                                 export=ExportHandler(repository, results, specs))
     service.recover()
     return service
 

@@ -68,3 +68,6 @@
 | 2026-12-22 | #35 | All fields are offered; unreachable ones are refused by the planner | The user gets a message naming the relationship to confirm |
 | 2026-12-22 | #35 | Initial analyses stay single-table on the main table | Relationships are unconfirmed at upload time |
 | 2026-12-22 | #35 | A chart-only change keeps the parent's relationship context | The stored result is reused, not re-queried |
+| 2026-12-22 | #31 | Freeze the export specification when the request is submitted | Later title or pin changes cannot alter an in-flight export |
+| 2026-12-22 | #31 | Only pinned analyses can be exported; nothing else is appended | Saved history and export selection stay separate |
+| 2026-12-22 | #32 | Use live DAX only when it provably matches SQL; otherwise export a snapshot | DAX differs on case, blanks, dates and limits, and tool outputs have no faithful DAX form |

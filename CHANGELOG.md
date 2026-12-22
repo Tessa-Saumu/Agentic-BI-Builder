@@ -98,3 +98,10 @@
 - Metrics stay at the grain of their own table. Joins that would repeat fact rows, metrics mixing tables, missing or unconfirmed relationships, ambiguous paths and many-to-many are refused with a message, and the parent is unchanged.
 - Children record `relationship_ids` and `relationship_model_version`; the read-only query guard allows only the tables the plan names.
 - Equal column names from two tables are prefixed with the table in results. The test interpreter understands Kenya, South Africa and "by product".
+### #31 Saved-analysis curation and export specification
+- Saved panel to open, rename, unpin, select and order analyses for export.
+- Frozen, content-hashed ExportSpec with per-analysis diagnostics, stored per session and readable over HTTP.
+
+### #32 Export mappings
+- pbir/analysis_adapter.py maps plain aggregates and ratios to live DAX with all typed filters; everything else becomes a labelled snapshot table carrying source fingerprint, method and parameters.
+- A visual that is live reads the source CSV and recalculates on refresh; a snapshot visual has "(snapshot)" in its title and stays fixed to the saved result.
