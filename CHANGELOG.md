@@ -7,3 +7,10 @@
 - Added captured profile, query result and expected report fixtures for the three reference datasets.
 - Added `tests/test_v1_regression.py`, which detects broken measures and visual bindings without LLM calls or data files.
 - Added `scripts/capture_v1_fixtures.py` and `docs/v2/baseline.md`.
+
+### #16 Separate the PBIP compiler from agent orchestration
+
+- Added `pbir/compiler/service.py` with typed input, diagnostics and artifact paths, and separate `build_project`, `write_project` and `compile_project` calls.
+- Writes go through a temporary sibling directory, so a failed write leaves no artifact.
+- `run_pbir_compiler(state)` is now a thin adapter over the service; v1 behaviour and public imports are unchanged.
+- Added `tests/test_compiler_service.py` and `docs/v2/architecture.md`.
