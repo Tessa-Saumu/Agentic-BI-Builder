@@ -2,122 +2,208 @@
 
 ```
 agentic-bi-builder/
-│
-├── agent/                      # Core agent logic (LangGraph pipeline)
-│   ├── domain_kpi.py
-│   ├── graph.py
-│   ├── llm_client.py
-│   ├── models.py
-│   ├── profiler.py
-│   ├── reflector.py
-│   ├── sql_executor.py
-│   └── state.py
-│
-├── assets/                     # Individual Report Visuals, Repository artifacts
-│   ├── chinook/
-│   ├── hr_analytics/
-│   ├── online_retail/
-│   ├── architecture_diagram.png
-│   └── demo.gif
-│
-├── pbir/                       # PBIR compiler (core innovation)
-│   ├── compiler/
-│   │   ├── theme_assets
-│   │   ├── builder.py
-│   │   ├── layout.py
-│   │   ├── m_query.py
-│   │   ├── serialiser.py
-│   │   ├── sql_to_dax.py
-│   │   ├── templates.py
-│   │   ├── tmdl.py
-│   │   └── visual_json.py
-│   │
-│   └── models/
-│       ├── column.py
-│       ├── common.py
-│       ├── dtypes.py
-│       ├── field_ref.py
-│       ├── measure.py
-│       ├── page.py
-│       ├── project.py
-│       ├── table.py
-│       └── visual.py
-│
-├── scripts/                    # Execution pipelines
-│   ├── _scaffold_phase1_reference.sh   # HISTORICAL ONLY -- do not run (overwrites modules)
-│   ├── prepare_chinook.py
-│   ├── profile_datasets.py
-│   ├── run_domain_kpi_all.py
-│   ├── run_sql_reflector_all.py
-│   ├── run_reflector_stress_test.py
-│   └── run_pbir_compiler_all.py
-│
-├── evidence/                   # Committed, auditable run artifacts (flagship bundle)
-│   └── v1/
-│       ├── README.md           # provenance: historical vs. regenerated
-│       ├── metadata.json       # env, models, dates, regen commands
-│       ├── chinook/            # profile, KPIs, query results, reflection,
-│       └── online_retail/      # sabotaged KPIs, stress reflection, run summary
-│
-├── data/
-│   ├── raw/                    # Input datasets
-│   │   ├── chinook.csv
-│   │   ├── chinook.sqlite
-│   │   ├── hr_analytics.csv
-│   │   └── online_retail.csv
-│   │
-│   └── profiles/               # Generated profiling + KPI outputs (gitignored)
-│       ├── *_profile.json
-│       ├── *_kpis.json
-│       └── *_reflection.json
-│
-├── output/                     # Generated reports (gitignored except .gitkeep)
-│   ├── .gitkeep
-│   ├── reference_report/       # hand-authored reverse-engineering artifact (tracked)
-│   └── <dataset>_report/       # per-run .pbip output + run_summary.json
-│
-├── tests/                      # Unit tests
-│   ├── fixtures/
-│   │   ├── online_retail_profile.json
-│   │   └── kpis/               # deterministic KPI fixtures per dataset
-│   │       ├── chinook_kpis.json
-│   │       ├── hr_analytics_kpis.json
-│   │       └── online_retail_kpis.json
-│   ├── test_demo_app.py        # deterministic demo (demo_core.py + app.py)
-│   ├── test_domain_kpi.py
-│   ├── test_end_to_end.py
-│   ├── test_graph.py
-│   ├── test_llm_client.py
-│   ├── test_pbir_compiler.py
-│   ├── test_prepare_chinook.py
-│   ├── test_profiler.py
-│   ├── test_reflector.py
-│   └── test_sql_executor.py
-│
-├── notebooks/                  # Exploration / validation notebooks
-│   ├── README.md
-│   ├── 02_kpi_proposal_review.ipynb
-│   └── 03_sql_validation_and_reflection.ipynb
-│
-├── docs/
-│   ├── Project Description.md
-│   └── pbir_reference.md        # 1,129-line reverse-engineered PBIR spec
-│
-├── .github/workflows/tests.yml # CI: pytest on Python 3.10 / 3.11 / 3.12
-├── .streamlit/config.toml      # demo app config (Community Cloud / local)
-│
-├── run_agent.py                # Entry point (writes <output>/run_summary.json)
-├── app.py                      # Streamlit demo UI (deterministic, zero API keys)
-├── demo_core.py                # Headless demo core (no Streamlit, no LLM imports)
-├── requirements.txt            # agent + tests
-├── requirements-demo.txt       # adds streamlit, for app.py only
-├── .gitignore
-├── .env.example
-├── LICENSE                     # MIT
-├── README.md
-├── STRUCTURE.md
+  .github/              # configuration
+    workflows/
+      tests.yml
+  .streamlit/           # configuration
+    config.toml
+  agent/                # v1 LangGraph pipeline
+    __init__.py
+    domain_kpi.py
+    graph.py
+    llm_client.py
+    models.py
+    profiler.py
+    reflector.py
+    sql_executor.py
+    state.py
+  analysis_tools/       # pure trend, anomaly and comparison tools
+    __init__.py
+    anomaly.py
+    comparison.py
+    trend.py
+  assets/               # images and demo media
+    architecture_diagram.png
+    chinook/
+    demo.gif
+    hr_analytics/
+    online_retail/
+  data/                 # input datasets
+    raw/
+  docs/                 # documentation
+    Project Description.md
+    pbir_reference.md
+    v2/
+      architecture.md
+      baseline.md
+      decision_log.md
+      performance.md
+      release_notes.md
+      validation.md
+    verification_record.md
+  evidence/             # committed v1 run records
+    v1/
+  exploration/          # V2 local web app and services
+    __init__.py
+    __main__.py
+    catalog.py
+    contracts.py
+    csv_reader.py
+    database.py
+    datasource.py
+    errors.py
+    execution.py
+    export.py
+    fingerprint.py
+    graph.py
+    heuristics.py
+    ingestion.py
+    initial.py
+    intent.py
+    jobs.py
+    joins.py
+    models.py
+    paths.py
+    planner.py
+    proposals.py
+    publish.py
+    relationships.py
+    repository.py
+    results.py
+    service.py
+    settings.py
+    static/
+      api.js
+      app.js
+      dom.js
+      export.js
+      index.html
+      relationships.js
+      render.js
+      style.css
+      tree.js
+    test_interpreter.py
+    timing.py
+    tools.py
+    visualization.py
+    web.py
+  notebooks/            # exploration notebooks
+    02_kpi_proposal_review.ipynb
+    03_sql_validation_and_reflection.ipynb
+    README.md
+  output/               # generated reports and reference report
+    .gitkeep
+    reference_report/
+  pbir/                 # PBIR compiler and V2 adapter
+    __init__.py
+    analysis_adapter.py
+    compiler/
+      __init__.py
+      builder.py
+      curated.py
+      layout.py
+      m_query.py
+      serialiser.py
+      service.py
+      sql_to_dax.py
+      templates.py
+      theme_assets/BaseThemes/CY26SU05.json
+      theme_assets/BuiltInThemes/AccessibleCityPark.json
+      tmdl.py
+      visual_json.py
+    models/
+      __init__.py
+      column.py
+      common.py
+      dtypes.py
+      field_ref.py
+      measure.py
+      page.py
+      project.py
+      table.py
+      visual.py
+  scripts/              # command-line tools
+    _scaffold_phase1_reference.sh
+    capture_v1_fixtures.py
+    check_tmdl.ps1
+    export_public_evidence.py
+    measure_latency.py
+    prepare_chinook.py
+    profile_datasets.py
+    run_domain_kpi_all.py
+    run_pbir_compiler_all.py
+    run_reflector_stress_test.py
+    run_sql_reflector_all.py
+  tests/                # unit, integration and e2e tests
+    __init__.py
+    e2e/
+      __init__.py
+      support.py
+      test_journeys.py
+      test_north_star_ui.py
+    fixtures/
+    pbir_manifest.py
+    test_analysis_adapter.py
+    test_analytical_integration.py
+    test_anomaly.py
+    test_browser_project_contract.py
+    test_comparison.py
+    test_compiler_service.py
+    test_demo_app.py
+    test_domain_kpi.py
+    test_end_to_end.py
+    test_exploration_graph.py
+    test_exploration_ingestion.py
+    test_exploration_models.py
+    test_exploration_relationships.py
+    test_exploration_repository.py
+    test_exploration_results.py
+    test_exploration_ui.py
+    test_exploration_web.py
+    test_export_download.py
+    test_export_spec.py
+    test_graph.py
+    test_initial_analyses.py
+    test_intent.py
+    test_llm_client.py
+    test_pbir_compiler.py
+    test_prepare_chinook.py
+    test_profiler.py
+    test_query_execution.py
+    test_query_planner.py
+    test_recovery.py
+    test_reflector.py
+    test_relational_analysis.py
+    test_relational_export.py
+    test_sql_executor.py
+    test_trend.py
+    test_v1_regression.py
+    test_visualization_spec.py
+  web-demo/             # static browser demo
+    README.md
+    app.js
+    engine.js
+    engine.test.mjs
+    index.html
+    package.json
+    project-open.js
+    provider.js
+    provider.test.mjs
+    styles.css
+    templates.js
+    themes/
+    themes.js
+  .env.example
+  .gitignore
+  CHANGELOG.md
+  LICENSE
+  README.md
+  STRUCTURE.md
+  app.py
+  demo_core.py
+  requirements-demo.txt
+  requirements.txt
+  run_agent.py
 ```
 
-Generated artifacts (`output/<dataset>_report/`, `data/profiles/`, caches, and
-the demo's temp-dir `.pbip`/zip output) omitted for clarity except where noted.
-See `.gitignore` for what is excluded from version control.
+Generated from the tracked files; deep fixture and theme folders are collapsed. `assets/v2/` holds the V2 demo media. See `.gitignore` for excluded output, including `.exploration-data/`.

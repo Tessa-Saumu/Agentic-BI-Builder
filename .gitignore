@@ -28,3 +28,6 @@ run_summary.json
 
 # Data (comment out if you want to push sample CSVs)
 data/profiles/
+
+# Local exploration sessions and uploads (--data-dir)
+.exploration-data/

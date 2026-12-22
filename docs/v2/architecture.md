@@ -131,3 +131,64 @@ Launch: `python -m exploration --data-dir DIR [--port 8000] [--test-backend]`. I
 Boundary: `exploration/web.py` routes and maps errors; `exploration/service.py` holds the operations and imports no web code; `exploration/jobs.py` runs uploads, transitions and exports as pending, running, succeeded or failed jobs, idempotent per session and request id. Transition and export handlers are injected and report `not_available` until #26 and #33.
 
 Errors: `{"error": {"code", "message", "correlation_id"}}` with 400, 404, 409 or 500. Sessions are addressed only by their random id; there is no session list, and provider keys and file paths are never returned. There is no user authentication: the scope is one local user.
+
+## Exploration graph (#26)
+
+`exploration/graph.py` runs one follow-up as a LangGraph workflow. A step that sets a status (clarification, failure) ends the run. The cycle is between runs: each committed analysis can be the parent of the next request.
+
+```mermaid
+flowchart LR
+    U[User request and parent analysis] --> I[interpret]
+    I --> R[route]
+    R --> E[execute]
+    E --> S[specify]
+    S --> C[commit]
+    C --> H[(History)]
+    H -->|next request from any node| U
+    I -. status set .-> X[End without a new analysis]
+    R -.-> X
+    E -.-> X
+    S -.-> X
+```
+
+## Persistence and transaction boundaries
+
+The run is recorded before any work. Result rows are stored first; the commit step adds the child, selects it, bumps the revision and closes the run in one SQLite transaction. An error discards staged results and records the failure, so the history never points at a partial analysis. Upload, job and export state are separate: jobs live in memory, while runs are persisted.
+
+## Tool contracts
+
+`analysis_tools/{trend,anomaly,comparison}.py` are pure: typed request in, typed result out, no LLM and no IO. Their parameters and warnings are stored with the analysis, and the visualization spec carries only plain annotations and statistics from them.
+
+## Metric, null, date and comparison semantics
+
+- Metrics are `sum`, `avg`, `min`, `max`, `count`, `count_distinct` or `ratio`, over a column or a column product. A ratio with a zero or null denominator is null.
+- Filter comparisons never match nulls; use `is_null`. No matching rows gives no result row, not zeros.
+- Date buckets are day, month, quarter and year. There is no week bucket.
+- Trend reports null values and missing periods; treating them as zero must be requested (`missing_policy`).
+- A comparison aligns both sides on the same keys, optionally shifted by the prior year or prior period. The absolute delta is left minus right. The relative delta is defined only for a positive baseline; missing, null, zero and negative baselines have their own status.
+
+## Relationship constraints
+
+Related CSV files are profiled for candidate keys, and a relationship is used only after it is confirmed. Joins are many-to-one `LEFT JOIN`s from the metrics' table toward a unique key, so facts are never multiplied; unmatched keys stay visible as a null group. All metrics of a query come from one table. A missing or ambiguous path is returned to the user to decide.
+
+## Export: specification, compiler adapter, live and snapshot
+
+`exploration/export.py` freezes the saved analyses into a hashed `ExportSpec`. `pbir/analysis_adapter.py` maps it to tables, DAX measures and visuals, `pbir/compiler/curated.py` writes the project and `exploration/publish.py` replaces `latest.zip` only after a complete build.
+
+- Live: the visual recalculates from the source CSV files. Used only for plain aggregations where DAX matches the SQL result: no analytical mode, tool run, comparison, limit, date bucket, datetime result, null result or case-ambiguous text.
+- Snapshot: every other analysis. The saved result is written as its own table, the visual is titled "(snapshot)" and it does not change on Refresh until you export again. `manifest.json` records the route.
+
+## SourceFolder relocation and first open
+
+All tables load through the `SourceFolder` parameter. After extracting, set it to the folder that contains `data` (no trailing backslash), apply, then Refresh. The export holds no cached data, so visuals are expected to be empty until that first Refresh. Desktop behaviour has not been verified for V2.
+
+## Failure recovery
+
+At startup, runs left active are marked failed and unreferenced result files are removed. A retried `request_id` returns the existing outcome. A stale `expected_revision` is refused. A changed or missing source is refused instead of reusing results. A failed export keeps the previous archive. A provider outage fails the run with a retry message.
+
+## Extension points
+
+- Analytical tool: a pure module in `analysis_tools/`, a mode in `exploration/models.py` and its routing in the graph.
+- Model provider: a `Proposer` (`exploration/proposals.py`) or `Caller` (`exploration/intent.py`), injected in `exploration/__main__.py`.
+- Storage: another implementation of the `ExplorationRepository` protocol.
+- Chart type: `exploration/visualization.py`, the web renderer in `exploration/static/` and the compiler mapping.
