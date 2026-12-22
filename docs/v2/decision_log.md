@@ -11,3 +11,4 @@
 | 2026-12-22 | #17 | Store the visualization as a type, version and JSON string | Keeps the snapshot immutable until #20 defines the typed spec |
 | 2026-12-22 | #17 | Cohort filters are held apart from shared filters | #29 needs both effective scopes |
 | 2026-12-22 | #17 | Session changes return a new validated session | A rejected change cannot leave a half-updated object |
+| 2026-12-22 | #17 | `Analysis.comparison` is separate from `mode` (none, trend, anomaly) | #17 lists them separately and #30 needs comparison with trend or anomaly |

@@ -19,3 +19,4 @@
 
 - Added `exploration/models.py` with frozen analysis snapshots, stable metric ids, typed metrics, filters and analytical modes, and a validated session aggregate.
 - Added `tests/test_exploration_models.py`.
+- `comparison` is its own `Analysis` field, so it can be combined with trend or anomaly mode.

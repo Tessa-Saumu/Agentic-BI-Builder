@@ -218,7 +218,6 @@ class Cohort(Frozen):
 class Comparison(Frozen):
     """Cohort filters apply on top of Analysis.filters, which both sides share."""
 
-    kind: Literal["comparison"] = "comparison"
     basis: Literal["segment", "period", "baseline"] = "segment"
     left: Cohort
     right: Cohort
@@ -230,7 +229,7 @@ class Comparison(Frozen):
         return self
 
 
-Mode = Annotated[Union[NoMode, Trend, Anomaly, Comparison], Field(discriminator="kind")]
+Mode = Annotated[Union[NoMode, Trend, Anomaly], Field(discriminator="kind")]
 
 
 # --- execution outputs ---------------------------------------------------
@@ -289,6 +288,7 @@ class Analysis(Versioned):
     sorts: tuple[Sort, ...] = ()
     limit: int | None = Field(default=None, ge=1)
     mode: Mode = Field(default_factory=NoMode)
+    comparison: Comparison | None = None  # combines with any mode
     query: ExecutedQuery
     result: ResultReference
     visualization: VisualizationRef
@@ -318,8 +318,8 @@ class Analysis(Versioned):
     def check(self, dataset: DatasetState) -> None:
         """Validate every field reference and type against the dataset."""
         filters = self.filters
-        if isinstance(self.mode, Comparison):
-            filters += self.mode.left.filters + self.mode.right.filters
+        if self.comparison:
+            filters += self.comparison.left.filters + self.comparison.right.filters
         for item in (*self.metrics, *filters, *self.dimensions):
             item.check(dataset)
 

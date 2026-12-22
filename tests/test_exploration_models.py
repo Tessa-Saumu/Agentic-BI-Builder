@@ -68,8 +68,10 @@ def test_modes_round_trip():
     comparison = Comparison(
         left=Cohort(label="UK", filters=(UK,)),
         right=Cohort(label="DE", filters=(Filter(field=f("country"), op="eq", value="DE"),)))
-    for mode in (Trend(), Anomaly(), comparison):
-        item = analysis("a1", dimensions=by_month, mode=mode, sorts=(Sort(by="m_rev"),),
+    for mode, compared in ((Trend(), None), (Anomaly(), None), (Trend(), comparison),
+                           (Anomaly(), comparison)):
+        item = analysis("a1", dimensions=by_month, mode=mode, comparison=compared,
+                        sorts=(Sort(by="m_rev"),),
                         filters=(Filter(field=f("date"), op="gte", value="2026-01-01"),))
         item.check(DATASET)
         assert Analysis.model_validate_json(item.model_dump_json()) == item
@@ -130,6 +132,7 @@ def test_incompatible_types(changes, message):
     lambda: Metric(id="s", name="s", kind="sum", grain="row", expression="SUM(qty)"),
     lambda: analysis("a1", mode=Trend()),
     lambda: analysis("a1", mode={"kind": "forecast"}),
+    lambda: analysis("a1", mode={"kind": "comparison"}),
     lambda: analysis("a1", sorts=(Sort(by="unknown"),)),
     lambda: analysis("a1", relationship_ids=("rel",)),
     lambda: analysis("a1", surprise=1),
