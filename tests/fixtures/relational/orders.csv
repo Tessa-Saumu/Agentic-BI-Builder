@@ -1,0 +1,7 @@
+order_id,order_date,customer_id,product_id,quantity,unit_price
+O1,2026-01-05,C1,P1,2,10
+O1,2026-01-05,C1,P2,1,25
+O2,2026-01-20,C2,P1,3,10
+O3,2026-02-02,C3,P3,1,40
+O3,2026-02-02,C3,P1,1,10
+O4,2026-03-10,C1,P2,2,25

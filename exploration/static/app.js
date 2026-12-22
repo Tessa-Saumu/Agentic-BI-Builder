@@ -2,6 +2,7 @@
 import { finished, get, post, upload } from "./api.js";
 import { el } from "./dom.js";
 import { details, render } from "./render.js";
+import { review } from "./relationships.js";
 import { tree } from "./tree.js";
 
 const $ = (id) => document.getElementById(id);
@@ -89,6 +90,7 @@ async function load(id) {
   }
   chosen = session.current_analysis_id;
   drawTree();
+  await review($("relationships"), base(), status);
   if (chosen) await show(chosen);
   else $("analysis").replaceChildren(el("p", {}, "This dataset has no analyses."));
 }
@@ -99,7 +101,7 @@ $("upload").addEventListener("submit", async (event) => {
   button.disabled = true;
   status("Uploading and analysing...");
   try {
-    const job = await finished(await upload($("file").files[0]));
+    const job = await finished(await upload($("file").files));
     if (job.status === "failed") throw new Error(job.error.message);
     location.hash = job.session_id;
     $("messages").replaceChildren();

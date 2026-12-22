@@ -19,6 +19,12 @@ class RenameRequest(Frozen):
     title: str = Field(min_length=1, max_length=200)
 
 
+class RelationshipDecision(Frozen):
+    relationship_id: Id
+    status: Literal["confirmed", "rejected"]
+    expected_version: int = Field(ge=1)
+
+
 class JobRequest(Frozen):
     session_id: Id
     parent_analysis_id: Id

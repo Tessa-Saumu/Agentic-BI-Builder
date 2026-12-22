@@ -34,7 +34,13 @@ MIGRATIONS: tuple[tuple[str, ...], ...] = ((
         status TEXT NOT NULL,
         payload TEXT NOT NULL,
         PRIMARY KEY (session_id, request_id))""",
-),)
+), (
+    """CREATE TABLE relationship_models (
+        session_id TEXT NOT NULL REFERENCES sessions(session_id),
+        version INTEGER NOT NULL,
+        payload TEXT NOT NULL,
+        PRIMARY KEY (session_id, version))""",
+))
 
 
 class Database:

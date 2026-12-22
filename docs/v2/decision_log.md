@@ -44,4 +44,7 @@
 | 2026-12-22 | #26 | A chart-only change reuses the parent result and records a child | No recalculation, lineage is kept |
 | 2026-12-22 | #26 | Clarification, unsupported and empty results finish the job normally and carry the outcome in the job result; errors fail the job | The UI can tell a question from a failure |
 | 2026-12-22 | #26 | No SQL repairer is wired in the application | The graph accepts one (single attempt); no live provider repair was built or checked |
-
+| 2026-12-22 | #34 | A candidate needs the same type (integer, string or datetime), a unique non-null target and at least 50% distinct-value overlap; confidence is 0.8 x overlap plus 0.2 for a name match | Names are only a hint; partial overlap stays visible as orphans |
+| 2026-12-22 | #34 | Relationship ends are stored as `from_field` and `to_field` | `from` is a reserved word in Python |
+| 2026-12-22 | #34 | Multi-table analyses read only the main table (most outgoing candidates, then most rows), enforced by the SQLite authorizer | Unconfirmed relationships cannot be used; cross-table analysis is #35 |
+| 2026-12-22 | #34 | A confirmation that would create a cycle or a second path is refused until the other relationship is rejected | Confirmed paths stay unambiguous |

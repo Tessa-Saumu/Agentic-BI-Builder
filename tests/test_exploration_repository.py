@@ -248,7 +248,7 @@ def test_source_is_checked_explicitly(tmp_path, path):
 
 def test_schema_version_is_set_and_newer_is_refused(repo, path):
     conn = sqlite3.connect(path)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
     conn.execute("PRAGMA user_version = 99")
     conn.close()
     with pytest.raises(SchemaVersionError):

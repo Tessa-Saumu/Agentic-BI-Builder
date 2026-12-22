@@ -14,9 +14,9 @@ export const post = (url, data = {}) => request(url, {
   body: JSON.stringify(data),
 });
 
-export const upload = (file) => {
+export const upload = (files) => {
   const form = new FormData();
-  form.append("file", file);
+  for (const file of files) form.append("file", file);
   return request("/api/sessions", { method: "POST", body: form });
 };
 

@@ -8,6 +8,7 @@ referenced by any analysis.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import tempfile
 import threading
@@ -28,17 +29,21 @@ from exploration.errors import (Conflict, IngestionError, NotFound, SourceChange
 from exploration.fingerprint import file_fingerprint
 from exploration.models import ColumnSchema, DatasetState, TableSchema
 from exploration.paths import session_dir
+from exploration.relationships import RelationshipModel, detect, fact_table
 from exploration.repository import ExplorationRepository
 from exploration.results import ResultStore
 from exploration.settings import Limits
 
 SOURCE, DATABASE, MANIFEST = "source.csv", "data.sqlite", "manifest.json"
+SOURCES = "sources"  # one retained CSV per table of a multi-table dataset
+Files = list[tuple[str, bytes]]
 
 
 class Manifest(BaseModel):
     original_name: str
     dataset: DatasetState
     profile: DataProfile
+    table_fingerprints: dict[str, str] = {}
 
 
 @dataclass(frozen=True)
@@ -60,9 +65,14 @@ class IngestionService:
         self._loaded: dict[str, LoadedDataset] = {}
         self._lock = threading.Lock()
 
-    def ingest(self, session_id: str, filename: str, content: bytes) -> LoadedDataset:
+    def ingest(self, session_id: str, filename: str, content: bytes,
+               more: Files = ()) -> LoadedDataset:
         """Validate the upload and create its session; on failure nothing remains."""
-        self._check_upload(filename, content)
+        files = [(filename, content), *more]
+        for name, data in files:
+            self._check_upload(name, data)
+        if sum(len(data) for _, data in files) > self._limits.max_bytes:
+            raise IngestionError(f"files are larger than {self._limits.max_bytes} bytes")
         final = session_dir(self._root, session_id)
         with self._lock:
             if session_id in self._repository.list_sessions():
@@ -72,9 +82,13 @@ class IngestionService:
             final.parent.mkdir(parents=True, exist_ok=True)
             staging = Path(tempfile.mkdtemp(prefix=".staging-", dir=final.parent))
             try:
-                manifest = self._stage(staging, filename, content)
+                manifest, model = (self._stage_many(staging, files) if more
+                                   else (self._stage(staging, filename, content), None))
                 os.replace(staging, final)
-                self._repository.create_session(session_id, manifest.dataset, final / SOURCE)
+                self._repository.create_session(
+                    session_id, manifest.dataset, final / (SOURCES if more else SOURCE))
+                if model:
+                    self._repository.add_relationship_model(session_id, model)
             except BaseException:
                 shutil.rmtree(staging, ignore_errors=True)
                 shutil.rmtree(final, ignore_errors=True)
@@ -95,11 +109,14 @@ class IngestionService:
             if manifest.dataset != session.dataset:
                 raise SourceChanged(f"session {session_id!r}: manifest does not match history")
             if not (folder / DATABASE).is_file():
-                _, _, types, columns = self._parse(folder / SOURCE)
-                names = [c.name for c in manifest.dataset.tables[0].columns]
                 partial = folder / f"{DATABASE}.partial"
                 partial.unlink(missing_ok=True)
-                build_database(partial, names, types, columns)
+                for table in manifest.dataset.tables:
+                    source = (folder / SOURCES / f"{table.name}.csv"
+                              if manifest.table_fingerprints else folder / SOURCE)
+                    _, _, types, columns = self._parse(source)
+                    build_database(partial, [c.name for c in table.columns], types, columns,
+                                   table.name)
                 os.replace(partial, folder / DATABASE)
             return self._remember(session_id, manifest)
 
@@ -133,26 +150,73 @@ class IngestionService:
         build_database(folder / DATABASE, names, types, columns)
         dataset = DatasetState(
             dataset_id=uuid.uuid4().hex, source_fingerprint=file_fingerprint(source),
-            tables=(TableSchema(name=TABLE, columns=tuple(
-                ColumnSchema(name=n, type=t) for n, t in zip(names, types))),))
-        profile = DataProfile(
-            source_path=SOURCE, row_count=row_count, column_count=len(names),
-            is_single_row=row_count == 1,
-            columns={n: _profile(t, v) for n, t, v in zip(names, types, columns)})
-        manifest = Manifest(original_name=filename, dataset=dataset, profile=profile)
+            tables=(_schema(TABLE, names, types),))
+        manifest = Manifest(original_name=filename, dataset=dataset,
+                            profile=_data_profile(names, row_count, types, columns))
         (folder / MANIFEST).write_text(manifest.model_dump_json(), "utf-8")
         return manifest
+
+    def _stage_many(self, folder: Path, files: Files) -> tuple[Manifest, RelationshipModel]:
+        (folder / SOURCES).mkdir()
+        parsed: dict = {}
+        for filename, content in files:
+            table = _table_name(filename)
+            if table in parsed:
+                raise IngestionError(f"two files give the table name {table!r}")
+            source = folder / SOURCES / f"{table}.csv"
+            source.write_bytes(content)
+            names, row_count, types, columns = self._parse(source)
+            build_database(folder / DATABASE, names, types, columns, table)
+            parsed[table] = (filename, names, row_count, types, columns)
+        model = detect({t: {n: (k, v) for n, k, v in zip(p[1], p[3], p[4])}
+                        for t, p in parsed.items()})
+        fact = fact_table(model, {t: p[2] for t, p in parsed.items()})
+        order = [fact, *(t for t in parsed if t != fact)]  # analyses read tables[0] only
+        dataset = DatasetState(
+            dataset_id=uuid.uuid4().hex,
+            source_fingerprint=file_fingerprint(folder / SOURCES),
+            relationship_model_version=model.version,
+            tables=tuple(_schema(t, parsed[t][1], parsed[t][3]) for t in order))
+        filename, names, row_count, types, columns = parsed[fact]
+        manifest = Manifest(
+            original_name=filename, dataset=dataset,
+            profile=_data_profile(names, row_count, types, columns),
+            table_fingerprints={t: file_fingerprint(folder / SOURCES / f"{t}.csv")
+                                for t in order})
+        (folder / MANIFEST).write_text(manifest.model_dump_json(), "utf-8")
+        return manifest, model
 
     def _remember(self, session_id: str, manifest: Manifest) -> LoadedDataset:
         folder = session_dir(self._root, session_id)
         loaded = LoadedDataset(
-            manifest.dataset, manifest.profile, manifest.original_name, folder / SOURCE,
+            manifest.dataset, manifest.profile, manifest.original_name,
+            folder / (SOURCES if manifest.table_fingerprints else SOURCE),
             DataSource(folder / DATABASE, self._limits.max_page_rows,
+                       table=manifest.dataset.tables[0].name,
                        timeout_seconds=self._limits.query_timeout_seconds,
                        max_rows=self._limits.max_result_rows,
                        max_bytes=self._limits.max_result_bytes))
         self._loaded[session_id] = loaded
         return loaded
+
+
+def _table_name(filename: str) -> str:
+    name = re.sub(r"[^a-z0-9_]+", "_", filename[:-4].lower()).strip("_")
+    if not name or name.startswith("sqlite_"):
+        raise IngestionError(f"cannot make a table name from {filename!r}")
+    return name
+
+
+def _schema(table: str, names: list[str], types: list[str]) -> TableSchema:
+    return TableSchema(name=table, columns=tuple(
+        ColumnSchema(name=n, type=t) for n, t in zip(names, types)))
+
+
+def _data_profile(names, row_count, types, columns) -> DataProfile:
+    return DataProfile(
+        source_path=SOURCE, row_count=row_count, column_count=len(names),
+        is_single_row=row_count == 1,
+        columns={n: _profile(t, v) for n, t, v in zip(names, types, columns)})
 
 
 def _profile(kind: str, values: list) -> ColumnProfile:

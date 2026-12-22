@@ -2,6 +2,7 @@
 import threading
 import time
 import uuid
+from pathlib import Path
 
 import pytest
 
@@ -172,3 +173,18 @@ def test_follow_up_opens_the_child_and_explains_other_outcomes(page, tmp_path):
     expect(page.locator("#messages li").last).to_contain_text("What would you like to change?")
     expect(page.locator("h1")).to_have_text("as a table")
 
+
+
+def test_relationships_are_confirmed_with_the_keyboard(page, tmp_path, server):
+    fixture = Path(__file__).parent / "fixtures" / "relational"
+    page.set_input_files("#file", [str(p) for p in sorted(fixture.glob("*.csv"))])
+    page.click("#upload button")
+    panel = page.locator("#relationships")
+    expect(panel).to_contain_text("Relationships (version 1)", timeout=20000)
+    link = "orders.customer_id->customers.customer_id"
+    button = panel.get_by_role("button", name=f"Confirm {link}")
+    button.focus()
+    page.keyboard.press("Enter")
+    expect(panel).to_contain_text("Relationships (version 2)")
+    expect(panel).to_contain_text(f"{link} (many to one, confirmed)")
+    expect(button).to_be_focused()

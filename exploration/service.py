@@ -6,10 +6,11 @@ from typing import Callable
 
 from exploration.contracts import (AnalysisView, ExportRequest, JobRequest, JobStatus,
                                    Node, SessionView, TransitionRequest)
-from exploration.errors import StaleRevision
+from exploration.errors import NotFound, StaleRevision
 from exploration.ingestion import IngestionService
 from exploration.initial import InitialAnalysisService
 from exploration.jobs import JobRunner, NotAvailable
+from exploration.relationships import RelationshipModel, decide
 from exploration.repository import ExplorationRepository
 from exploration.results import ResultStore
 from exploration.settings import Limits
@@ -44,12 +45,12 @@ class ExplorationService:
         return sum(self._repository.fail_interrupted(s, INTERRUPTED)
                    for s in self._repository.list_sessions())
 
-    def upload(self, filename: str, content: bytes) -> JobStatus:
+    def upload(self, filename: str, content: bytes, more=()) -> JobStatus:
         """Create a session and its initial analyses in the background."""
         session_id = uuid.uuid4().hex
 
         def work() -> dict:
-            self._ingestion.ingest(session_id, filename, content)
+            self._ingestion.ingest(session_id, filename, content, more)
             outcome = self._initial.generate(session_id)
             explanation = outcome.explanation
             if explanation and explanation.startswith("No analyses could be proposed"):
@@ -58,6 +59,24 @@ class ExplorationService:
                     "explanation": explanation}
 
         return self._jobs.submit(session_id, "upload", filename, work)
+
+    def relationships(self, session_id: str) -> RelationshipModel | None:
+        return self._repository.get_relationship_model(session_id)
+
+    def decide_relationship(self, session_id: str, relationship_id: str, status: str,
+                            expected_version: int) -> RelationshipModel:
+        """Store a new model version; earlier analyses keep the version they recorded."""
+        model = self._repository.get_relationship_model(session_id)
+        if model is None:
+            raise NotFound("this dataset has one table and no relationships")
+        if model.version != expected_version:
+            raise StaleRevision(f"relationship model is at version {model.version}")
+        try:
+            updated = decide(model, relationship_id, status)
+        except KeyError:
+            raise NotFound(f"no relationship {relationship_id!r}") from None
+        self._repository.add_relationship_model(session_id, updated)
+        return updated
 
     def job(self, session_id: str, request_id: str) -> JobStatus:
         return self._jobs.get(session_id, request_id)
