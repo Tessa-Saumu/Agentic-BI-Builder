@@ -1,0 +1,131 @@
+"""Application operations over persisted explorations; no web framework here."""
+from __future__ import annotations
+
+import uuid
+from typing import Callable
+
+from exploration.contracts import (AnalysisView, ExportRequest, JobRequest, JobStatus,
+                                   Node, SessionView, TransitionRequest)
+from exploration.errors import StaleRevision
+from exploration.ingestion import IngestionService
+from exploration.initial import InitialAnalysisService
+from exploration.jobs import JobRunner, NotAvailable
+from exploration.repository import ExplorationRepository
+from exploration.results import ResultStore
+from exploration.settings import Limits
+from exploration.visualization import from_ref
+
+Handler = Callable[[JobRequest], dict]
+INTERRUPTED = "Interrupted by an application restart."
+
+
+def _unavailable(name: str) -> Handler:
+    def handler(request: JobRequest) -> dict:
+        raise NotAvailable(f"{name} is not available yet.")
+    return handler
+
+
+class ExplorationService:
+    def __init__(self, repository: ExplorationRepository, ingestion: IngestionService,
+                 initial: InitialAnalysisService, results: ResultStore, jobs: JobRunner,
+                 transition: Handler | None = None, export: Handler | None = None,
+                 limits: Limits = Limits()):
+        self._repository = repository
+        self._ingestion = ingestion
+        self._initial = initial
+        self._results = results
+        self._jobs = jobs
+        self._transition = transition or _unavailable("Conversational analysis")
+        self._export = export or _unavailable("Export")
+        self.limits = limits
+
+    def recover(self) -> int:
+        """Fail runs left active by a previous process."""
+        return sum(self._repository.fail_interrupted(s, INTERRUPTED)
+                   for s in self._repository.list_sessions())
+
+    def upload(self, filename: str, content: bytes) -> JobStatus:
+        """Create a session and its initial analyses in the background."""
+        session_id = uuid.uuid4().hex
+
+        def work() -> dict:
+            self._ingestion.ingest(session_id, filename, content)
+            outcome = self._initial.generate(session_id)
+            explanation = outcome.explanation
+            if explanation and explanation.startswith("No analyses could be proposed"):
+                explanation = "No analyses could be proposed."  # provider text stays private
+            return {"analysis_ids": [a.analysis_id for a in outcome.analyses],
+                    "explanation": explanation}
+
+        return self._jobs.submit(session_id, "upload", filename, work)
+
+    def job(self, session_id: str, request_id: str) -> JobStatus:
+        return self._jobs.get(session_id, request_id)
+
+    def session(self, session_id: str) -> SessionView:
+        session = self._repository.get_session(session_id)
+        return SessionView(
+            session_id=session_id, revision=session.revision,
+            current_analysis_id=session.current_analysis_id,
+            analyses=tuple(_node(session, a) for a in session.analyses))
+
+    def initial_analyses(self, session_id: str) -> tuple[Node, ...]:
+        return tuple(n for n in self.session(session_id).analyses if n.parent_id is None)
+
+    def analysis(self, session_id: str, analysis_id: str, offset: int = 0,
+                 limit: int = 500) -> AnalysisView:
+        analysis = self._repository.get_analysis(session_id, analysis_id)
+        session = self._repository.get_session(session_id)
+        rows = self._results.page(session_id, analysis.result, session.dataset, offset, limit)
+        lineage, parent = [], analysis.parent_id
+        while parent is not None:
+            lineage.append({"analysis_id": parent, "title": session.meta[parent].title})
+            parent = self._repository.get_analysis(session_id, parent).parent_id
+        fields = analysis.model_dump(mode="json", include={
+            "question", "metrics", "filters", "dimensions", "sorts", "comparison", "query"})
+        tables = [t.name for t in session.dataset.tables]
+        return AnalysisView(
+            node=_node(session, analysis),
+            spec=from_ref(analysis.visualization).model_dump(mode="json"),
+            columns=tuple(c.name for c in analysis.result.columns), rows=rows,
+            offset=offset, total_rows=analysis.result.row_count,
+            details={**fields, "source_tables": tables, "lineage": lineage})
+
+    def select(self, session_id: str, analysis_id: str,
+               expected_revision: int) -> SessionView:
+        self._repository.select(session_id, analysis_id, expected_revision=expected_revision)
+        return self.session(session_id)
+
+    def rename(self, session_id: str, analysis_id: str, title: str) -> SessionView:
+        self._repository.rename(session_id, analysis_id, title)
+        return self.session(session_id)
+
+    def set_saved(self, session_id: str, analysis_id: str, saved: bool) -> SessionView:
+        change = self._repository.pin if saved else self._repository.unpin
+        change(session_id, analysis_id)
+        return self.session(session_id)
+
+    def transition(self, request: TransitionRequest) -> JobStatus:
+        return self._submit(request, self._transition, "transition", ())
+
+    def export(self, request: ExportRequest) -> JobStatus:
+        return self._submit(request, self._export, "export", request.analysis_ids)
+
+    def _submit(self, request: JobRequest, handler: Handler, kind: str,
+                extra_ids: tuple[str, ...]) -> JobStatus:
+        session_id = request.session_id
+        revision = self._repository.get_session(session_id).revision
+        for analysis_id in (request.parent_analysis_id, *extra_ids):
+            self._repository.get_analysis(session_id, analysis_id)
+        # A retry returns its job even after the session moved on.
+        if not self._jobs.exists(session_id, request.request_id) \
+                and request.expected_revision != revision:
+            raise StaleRevision(f"session is at revision {revision}")
+        return self._jobs.submit(session_id, request.request_id, (kind, request),
+                                 lambda: handler(request))
+
+
+def _node(session, analysis) -> Node:
+    meta = session.meta[analysis.analysis_id]
+    return Node(analysis_id=analysis.analysis_id, parent_id=analysis.parent_id,
+                title=meta.title, saved=meta.saved, type=analysis.visualization.type)
