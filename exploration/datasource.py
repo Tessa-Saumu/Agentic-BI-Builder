@@ -20,27 +20,30 @@ def quote(name: str) -> str:
 _FUNCTIONS = {"sum", "avg", "min", "max", "count", "strftime", "date", "datetime", "nullif"}
 
 
-def _authorize(action, first, second, database, source) -> int:
+def _authorize(table, action, first, second) -> int:
     allowed = (action == sqlite3.SQLITE_SELECT
-               or (action == sqlite3.SQLITE_READ and first == TABLE)
+               or (action == sqlite3.SQLITE_READ and first == table)
                or (action == sqlite3.SQLITE_FUNCTION and second.lower() in _FUNCTIONS))
     return sqlite3.SQLITE_OK if allowed else sqlite3.SQLITE_DENY
 
 
-def build_database(path: Path, names: list[str], types: list[str], columns: list[list]) -> None:
-    """Write the typed columns to a new database as table `data`, in file order."""
+def build_database(path: Path, names: list[str], types: list[str], columns: list[list],
+                   table: str = TABLE) -> None:
+    """Add the typed columns to the database as one table, in file order."""
     schema = ", ".join(f"{quote(n)} {_SQL_TYPES[t]}" for n, t in zip(names, types))
     marks = ", ".join("?" * len(names))
     with closing(sqlite3.connect(path)) as conn, conn:
-        conn.execute(f"CREATE TABLE {TABLE} ({schema})")
-        conn.executemany(f"INSERT INTO {TABLE} VALUES ({marks})", zip(*columns))
+        conn.execute(f"CREATE TABLE {quote(table)} ({schema})")
+        conn.executemany(f"INSERT INTO {quote(table)} VALUES ({marks})", zip(*columns))
 
 
 class DataSource:
     """Read-only, allowlisted and bounded queries, one connection per call."""
 
     def __init__(self, path: Path, max_page_rows: int, *, timeout_seconds: float = 10.0,
-                 max_rows: int = 100_000, max_bytes: int = 50_000_000):
+                 max_rows: int = 100_000, max_bytes: int = 50_000_000,
+                 table: str = TABLE):
+        self._table = table  # the only table a query may read
         self.path = Path(path)
         self._max_page_rows = max_page_rows
         self._timeout, self._max_rows, self._max_bytes = timeout_seconds, max_rows, max_bytes
@@ -49,7 +52,8 @@ class DataSource:
         """Column names and every result row, or an explicit error."""
         uri = f"{self.path.resolve().as_uri()}?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as conn:
-            conn.set_authorizer(_authorize)
+            conn.set_authorizer(
+                lambda action, first, second, *_: _authorize(self._table, action, first, second))
             deadline = time.monotonic() + self._timeout
             conn.set_progress_handler(lambda: time.monotonic() >= deadline, 100)
             try:

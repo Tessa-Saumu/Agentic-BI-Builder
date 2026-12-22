@@ -44,7 +44,10 @@
 | 2026-12-22 | #26 | A chart-only change reuses the parent result and records a child | No recalculation, lineage is kept |
 | 2026-12-22 | #26 | Clarification, unsupported and empty results finish the job normally and carry the outcome in the job result; errors fail the job | The UI can tell a question from a failure |
 | 2026-12-22 | #26 | No SQL repairer is wired in the application | The graph accepts one (single attempt); no live provider repair was built or checked |
-
+| 2026-12-22 | #34 | A candidate needs the same type (integer, string or datetime), a unique non-null target and at least 50% distinct-value overlap; confidence is 0.8 x overlap plus 0.2 for a name match | Names are only a hint; partial overlap stays visible as orphans |
+| 2026-12-22 | #34 | Relationship ends are stored as `from_field` and `to_field` | `from` is a reserved word in Python |
+| 2026-12-22 | #34 | Multi-table analyses read only the main table (most outgoing candidates, then most rows), enforced by the SQLite authorizer | Unconfirmed relationships cannot be used; cross-table analysis is #35 |
+| 2026-12-22 | #34 | A confirmation that would create a cycle or a second path is refused until the other relationship is rejected | Confirmed paths stay unambiguous |
 | 2026-12-22 | #29 | Relative delta is (left - right) / right, a fraction, and is null for a zero or negative baseline, with a status | A negative baseline flips the sign and misleads; the absolute delta is still given |
 | 2026-12-22 | #29 | A baseline cohort includes the selected group unless its filters exclude it, and the result records which | The default "All" baseline is the overall total |
 | 2026-12-22 | #29 | A bucket reaching outside a side's covered days is marked incomplete; the caller supplies coverage | The tool cannot infer completeness from aggregated rows |

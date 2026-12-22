@@ -19,6 +19,7 @@ from exploration.errors import (Conflict, InvalidParent, NotFound, SourceChanged
 from exploration.fingerprint import file_fingerprint
 from exploration.models import (Analysis, AnalysisMeta, DatasetState,
                                 ExplorationSession, StateTransition)
+from exploration.relationships import RelationshipModel
 
 ACTIVE = ("pending", "running")
 
@@ -32,6 +33,9 @@ class ExplorationRepository(Protocol):
     def list_sessions(self) -> tuple[str, ...]: ...
     def check_source(self, session_id: str) -> None: ...
     def get_analysis(self, session_id: str, analysis_id: str) -> Analysis: ...
+    def add_relationship_model(self, session_id: str, model: RelationshipModel) -> None: ...
+    def get_relationship_model(self, session_id: str,
+                               version: int | None = None) -> RelationshipModel | None: ...
     def add_analysis(self, session_id: str, analysis: Analysis, title: str, *,
                      request_id: str, expected_revision: int) -> Analysis: ...
     def select(self, session_id: str, analysis_id: str, *, expected_revision: int) -> int: ...
@@ -89,12 +93,35 @@ class SqliteExplorationRepository:
         with self._db.transaction() as conn:
             row = _session(conn, session_id)
         path = row["source_path"]
-        if path is None or not Path(path).is_file():
+        if path is None or not Path(path).exists():
             raise SourceMissing(f"session {session_id!r}: source data is not available")
         expected = DatasetState.model_validate_json(row["dataset"]).source_fingerprint
         if file_fingerprint(path) != expected:
             raise SourceChanged(f"session {session_id!r}: source data has changed; "
                                 "stored results do not describe it")
+
+    # --- relationship models ---
+
+    def add_relationship_model(self, session_id, model):
+        """Append the next version; stored versions are never changed."""
+        with self._db.transaction(write=True) as conn:
+            _session(conn, session_id)
+            latest = conn.execute("SELECT MAX(version) FROM relationship_models "
+                                  "WHERE session_id = ?", (session_id,)).fetchone()[0]
+            if model.version != (latest or 0) + 1:
+                raise StaleRevision(f"relationship model is at version {latest or 0}")
+            conn.execute("INSERT INTO relationship_models VALUES (?, ?, ?)",
+                         (session_id, model.version, model.model_dump_json()))
+
+    def get_relationship_model(self, session_id, version=None):
+        """The requested or latest version; None for a single-table session."""
+        with self._db.transaction() as conn:
+            _session(conn, session_id)
+            row = conn.execute(
+                "SELECT payload FROM relationship_models WHERE session_id = ? "
+                "AND version = COALESCE(?, version) ORDER BY version DESC LIMIT 1",
+                (session_id, version)).fetchone()
+        return None if row is None else RelationshipModel.model_validate_json(row[0])
 
     # --- analyses ---
 

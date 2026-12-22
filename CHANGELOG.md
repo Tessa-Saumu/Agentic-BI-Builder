@@ -69,6 +69,12 @@
 - The web UI shows outcome messages and opens the new child.
 - Added `ResultStore.delete` to remove a staged result when a run does not commit.
 
+### #34 Related CSV tables and confirmed relationships
+
+- Several CSV files can be uploaded as one dataset; table names come from file names. A single upload keeps table `data`.
+- Added `exploration/relationships.py`: candidate many-to-one relationships with evidence, confidence and diagnostics, held in a versioned model (database schema v2).
+- Added relationship endpoints and a keyboard-accessible review panel to confirm or reject candidates.
+- Analyses of a multi-table dataset read the main table only.
 
 ### #29 Aligned comparisons
 - Added `analysis_tools/comparison.py`: key-aligned segment, period and baseline comparisons of one metric, with missing and incomplete-period markers and chart series.

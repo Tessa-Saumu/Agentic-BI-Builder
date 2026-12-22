@@ -12,8 +12,8 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from exploration.contracts import (ExportRequest, RenameRequest, SelectRequest,
-                                   TransitionRequest)
+from exploration.contracts import (ExportRequest, RelationshipDecision, RenameRequest,
+                                   SelectRequest, TransitionRequest)
 from exploration.errors import (Conflict, ExplorationError, IngestionError, InvalidParent,
                                 NotFound, SourceChanged, SourceMissing, VisualizationError)
 from exploration.service import ExplorationService
@@ -70,9 +70,19 @@ def create_app(service: ExplorationService) -> FastAPI:
     node = base + "/analyses/{analysis_id}"
 
     @app.post("/api/sessions", status_code=202)
-    def upload(file: UploadFile):
-        return service.upload(file.filename or "",
-                              file.file.read(service.limits.max_bytes + 1))
+    def upload(file: list[UploadFile]):
+        first, *more = [(f.filename or "", f.file.read(service.limits.max_bytes + 1))
+                        for f in file]
+        return service.upload(*first, more)
+
+    @app.get(base + "/relationships")
+    def relationships(session_id: str):
+        return {"model": service.relationships(session_id)}
+
+    @app.post(base + "/relationships")
+    def decide(session_id: str, body: RelationshipDecision):
+        return {"model": service.decide_relationship(
+            session_id, body.relationship_id, body.status, body.expected_version)}
 
     @app.get(base)
     def session(session_id: str):

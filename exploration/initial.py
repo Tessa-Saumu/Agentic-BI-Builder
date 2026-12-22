@@ -114,7 +114,8 @@ class InitialAnalysisService:
                 analysis_id=uuid.uuid4().hex, session_id=session_id,
                 dataset_id=loaded.dataset.dataset_id, dataset_version=loaded.dataset.version,
                 metrics=metrics, dimensions=dimensions, sorts=sorts, query=plan.query,
-                result=reference, visualization=to_ref(spec))
+                result=reference, visualization=to_ref(spec),
+                relationship_model_version=loaded.dataset.relationship_model_version)
             return self._repository.add_analysis(
                 session_id, analysis, candidate.title, request_id=request_id,
                 expected_revision=self._repository.get_session(session_id).revision)
