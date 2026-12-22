@@ -39,7 +39,7 @@ V2 turns the project into an exploration-first local app: upload CSV data, explo
 
 ## Validation evidence
 
-Details in [validation.md](validation.md): full suite 643 passed, 3 skipped in a clean Python 3.12.0 environment on Windows (#37 branch); 10 end-to-end tests passed; TMDL parser check with 0 errors on three exports.
+Details in [validation.md](validation.md): full suite 653 passed, 3 skipped on the final branch, including 10 end-to-end tests; 643 passed, 3 skipped on the #37 branch with the exact pinned versions in a fresh Python 3.12.0 environment on Windows; a clean clone of the #38 branch started and analysed Chinook; TMDL parser check with 0 errors on three exports.
 
 Not run: Python 3.10 and 3.11 locally, Linux locally, live providers, Power BI Desktop open, Refresh and value comparison.
 
