@@ -9,6 +9,8 @@ python -m pytest tests/e2e -q      # 10 passed in 20.7 s
 python -m pytest tests -q          # full suite, including v1
 ```
 
+The suite was also run in a fresh environment installed from `requirements.txt` (pandas 2.3.3, numpy 2.5.5, langgraph 1.2.14, pydantic 2.13.5): 643 passed, 3 skipped on the #37 branch. Python 3.10, 3.11 and Linux were not run.
+
 Deterministic interpreter, no keys, no network. Coverage: the five roadmap scenarios, the north star at service level (with restart from disk) and its conversation in Edge (skipped without Edge), zero, null, missing month, same-title siblings, relational comparison, and totals on Chinook, HR (non-time) and Online Retail. Online Retail uses only the first 20,000 data rows, a deterministic sample, not the full 48 MB file.
 
 ## 2. TMDL parser check

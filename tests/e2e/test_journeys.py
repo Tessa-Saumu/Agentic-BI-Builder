@@ -1,5 +1,6 @@
 """The five roadmap scenarios, the north-star journey and export cases at service level."""
 import io
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -71,6 +72,20 @@ def test_north_star_with_restart_and_selected_only_export(journey):
     for analysis_id, tool in ((trend, "trend"), (slowdown, "anomal")):
         run = journey.stored(analysis_id).tool_runs[-1]
         assert tool in run.tool and run.parameters_json != "{}" and run.result_json
+    run = journey.stored(trend).tool_runs[-1]
+    slopes = {t["series"]: t["slope"] for t in json.loads(run.result_json)["series"]}
+    assert json.loads(run.parameters_json)["grain"] == "month"
+    assert slopes["United Kingdom"] == pytest.approx(192 / 42)
+    run = journey.stored(slowdown).tool_runs[-1]
+    flags = json.loads(run.result_json)["flags"]
+    assert json.loads(run.parameters_json)["threshold"] == 3.5
+    assert [(f["series"], f["key"], f["value"]) for f in flags] == [("United Kingdom", "2026-06", 100)]
+    assert flags[0]["score"] == pytest.approx(0.6745 * (100 - 17) / 4)  # median 17, MAD 4
+    for analysis_id in (compared, trend, slowdown):
+        stored = journey.stored(analysis_id)
+        assert stored.metrics == journey.stored(per_order).metrics
+        cohorts = (stored.comparison.left, stored.comparison.right)
+        assert [c.filters[0].value for c in cohorts] == ["United Kingdom", "Germany"]
     journey.service.rename(journey.sid, slowdown, "UK revenue slowdown")
     earlier = journey.child(root, "Germany")  # branch from an earlier state
 
@@ -82,7 +97,8 @@ def test_north_star_with_restart_and_selected_only_export(journey):
     assert restarted.values(compared, 3) == change
 
     exported = restarted.export(slowdown, earlier)
-    assert {v["analysis_id"] for v in exported.visuals} == {slowdown, earlier}
+    order = list(dict.fromkeys(v["analysis_id"] for v in exported.visuals))
+    assert order == [slowdown, earlier]  # exactly the selection, in its order
     for analysis_id in (slowdown, earlier):
         assert exported.entry(analysis_id)["table"] in exported.binding(analysis_id)
     table = exported.csv(exported.entry(slowdown)["table"])
