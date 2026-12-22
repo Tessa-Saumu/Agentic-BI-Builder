@@ -54,3 +54,11 @@
 - Planner: typed bound filters, limits, nulls-last sorting; no matching rows gives an empty result.
 - `DataSource`: read-only connection, SQLite authorizer allowlist, time, row and byte limits with explicit errors.
 - `run_query`: at most one syntax-only repair; results stored only after success and schema validation.
+### #22 Application service and web request contracts
+- `ExplorationService` with typed contracts and injected transition and export handlers (not available yet).
+- FastAPI adapter with background jobs, stable error shapes, payload cap and loopback binding.
+- Launch with `python -m exploration --data-dir DIR` (`--test-backend` for deterministic proposals).
+
+### #23 Three-region exploration workspace
+- Static vanilla JS workspace with upload, history tree, charts and tables, details, rename, pin and unpin, and conversational input.
+- Browser tests with Playwright on Microsoft Edge, skipped when unavailable.

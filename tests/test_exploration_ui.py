@@ -1,0 +1,155 @@
+"""Browser tests of the workspace with deterministic data; skipped without Edge."""
+import threading
+import time
+import uuid
+
+import pytest
+
+sync_api = pytest.importorskip("playwright.sync_api", reason="playwright is not installed")
+uvicorn = pytest.importorskip("uvicorn", reason="uvicorn is not installed")
+
+from exploration.__main__ import build_service
+from exploration.heuristics import fallback_proposer
+from exploration.repository import SqliteExplorationRepository
+from exploration.web import create_app
+
+expect = sync_api.expect
+SALES = (b"order_id,order_date,region,quantity,unit_price\n"
+         b"A,2026-01-05,north,2,10\nA,2026-01-05,north,1,20\n"
+         b"B,2026-02-01,south,3,10\nC,2026-03-02,south,1,100\n")
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_api.sync_playwright() as play:
+        try:
+            instance = play.chromium.launch(channel="msedge")
+        except sync_api.Error as exc:
+            pytest.skip(f"Microsoft Edge is not available: {exc.message.splitlines()[0]}")
+        yield instance
+        instance.close()
+
+
+@pytest.fixture
+def server(tmp_path):
+    config = uvicorn.Config(create_app(build_service(tmp_path, fallback_proposer)),
+                            host="127.0.0.1", port=0, log_level="warning")
+    running = uvicorn.Server(config)
+    thread = threading.Thread(target=running.run, daemon=True)
+    thread.start()
+    while not running.started:
+        time.sleep(0.05)
+    port = running.servers[0].sockets[0].getsockname()[1]
+    yield f"http://127.0.0.1:{port}", SqliteExplorationRepository(tmp_path / "exploration.db")
+    running.should_exit = True
+    thread.join(timeout=10)
+
+
+@pytest.fixture
+def page(browser, server, tmp_path):
+    context = browser.new_context(viewport={"width": 1280, "height": 800})
+    tab = context.new_page()
+    tab.errors = []
+    tab.on("pageerror", lambda error: tab.errors.append(str(error)))
+    tab.goto(server[0])
+    yield tab
+    assert not tab.errors
+    context.close()
+
+
+def upload(page, tmp_path, content=SALES, name="sales.csv"):
+    path = tmp_path / name
+    path.write_bytes(content)
+    page.set_input_files("#file", str(path))
+    page.click("#upload button")
+
+
+def add_child(repo, session_id, title):
+    session = repo.get_session(session_id)
+    root = session.analyses[0]
+    child = root.model_copy(update={"analysis_id": uuid.uuid4().hex,
+                                    "parent_id": root.analysis_id})
+    repo.add_analysis(session_id, child, title, request_id=uuid.uuid4().hex,
+                      expected_revision=session.revision)
+    return child.analysis_id
+
+
+def current(page):
+    return page.locator('#tree [aria-current="true"]')
+
+
+def test_upload_renders_chart_table_and_details_matching_the_result(page, tmp_path):
+    upload(page, tmp_path)
+    expect(page.locator("#tree button").first).to_be_visible()
+    page.click("#tree button >> text=Revenue by month")
+    expect(page.locator("h1")).to_have_text("Revenue by month")
+    expect(page.locator("main svg circle")).to_have_count(3)
+    expect(page.locator("main tbody td:nth-child(2)")).to_have_text(["40", "30", "100"])
+    page.click("summary")
+    expect(page.locator("details")).to_contain_text("sum(data.quantity * data.unit_price)")
+
+
+def test_siblings_rename_pin_and_reload(page, server, tmp_path):
+    upload(page, tmp_path)
+    expect(current(page)).to_be_visible()
+    session_id = page.url.split("#")[1]
+    add_child(server[1], session_id, "First branch")
+    add_child(server[1], session_id, "Second branch")
+    page.reload()
+    page.click("#tree button >> text=First branch")
+    expect(page.locator("h1")).to_have_text("First branch")
+    page.click("#tree button >> text=Second branch")
+    expect(page.locator("h1")).to_have_text("Second branch")
+    page.fill('[aria-label="New title"]', "Renamed")
+    page.keyboard.press("Enter")
+    expect(page.locator("h1")).to_have_text("Renamed")
+    page.click("text=Pin")
+    expect(current(page)).to_have_text("★ Renamed (saved)")
+    page.reload()
+    expect(current(page)).to_have_text("★ Renamed (saved)")
+    page.click("button:text-is('Unpin')")
+    expect(current(page)).to_have_text("Renamed")
+
+
+def test_late_response_failed_request_and_bad_upload_keep_the_view(page, tmp_path):
+    upload(page, tmp_path)
+    expect(page.locator("#tree button").nth(1)).to_be_visible()
+    buttons = page.locator("#tree button")
+    slow, fast = (buttons.nth(i).get_attribute("data-id") for i in (0, 1))
+    held = []
+    page.route(f"**/analyses/{slow}", lambda route: held.append(route))
+    buttons.nth(0).click()
+    buttons.nth(1).focus()
+    page.keyboard.press("Enter")
+    title = buttons.nth(1).inner_text()
+    expect(page.locator("h1")).to_have_text(title)
+    held[0].continue_()
+    page.wait_for_load_state("networkidle")
+    expect(page.locator("h1")).to_have_text(title)
+    assert current(page).get_attribute("data-id") == fast
+    page.fill("#message", "by region")
+    page.click("#ask button")
+    expect(page.locator("#messages li")).to_contain_text("not available yet")
+    upload(page, tmp_path, b"x", "bad.csv.txt")
+    expect(page.locator("#status")).to_have_class("error")
+    expect(page.locator("h1")).to_have_text(title)
+
+
+def test_no_analysis_state(page, tmp_path):
+    upload(page, tmp_path, b"a,b\n", "empty.csv")
+    expect(page.locator("#status")).to_contain_text("no rows")
+
+
+def test_reduced_display_is_labelled(page, tmp_path):
+    def reduce(route):
+        response = route.fetch()
+        view = response.json()
+        view["spec"]["reduction"].update(shown_rows=2, method="head")
+        route.fulfill(response=response, json=view)
+
+    page.route("**/analyses/*", reduce)
+    upload(page, tmp_path)
+    page.click("#tree button >> text=Revenue by month")
+    expect(page.locator("#reduction")).to_have_text(
+        "Showing the first 2 of 3 rows. Calculations use all rows.")
+    expect(page.locator("main tbody tr")).to_have_count(2)

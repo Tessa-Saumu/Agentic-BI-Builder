@@ -121,3 +121,13 @@ The v1 adapter translates KPI SQL to DAX, records per-KPI translation errors on 
 - A second call returns the stored roots.
 
 Live provider smoke check (manual, needs a key, not part of the tests): set `LLM_PROVIDER` and the provider key, then run `InitialAnalysisService` with `llm_proposer`.
+
+## Local web application (#22)
+
+Framework: FastAPI served by uvicorn. It reuses the pydantic contracts and runs sync handlers in a threadpool.
+
+Launch: `python -m exploration --data-dir DIR [--port 8000] [--test-backend]`. It binds 127.0.0.1 only. The CLI entry point `run_agent.py` is unchanged. Dependencies are in `requirements.txt`.
+
+Boundary: `exploration/web.py` routes and maps errors; `exploration/service.py` holds the operations and imports no web code; `exploration/jobs.py` runs uploads, transitions and exports as pending, running, succeeded or failed jobs, idempotent per session and request id. Transition and export handlers are injected and report `not_available` until #26 and #33.
+
+Errors: `{"error": {"code", "message", "correlation_id"}}` with 400, 404, 409 or 500. Sessions are addressed only by their random id; there is no session list, and provider keys and file paths are never returned. There is no user authentication: the scope is one local user.

@@ -36,3 +36,7 @@
 | 2026-12-22 | #25 | Ratio numerators keep rows without an order id (reverses the #21 behaviour) | #25 defines revenue per order as total revenue divided by distinct non-null orders |
 | 2026-12-22 | #25 | Oversized results fail instead of being truncated | Statistics must never use partial data |
 | 2026-12-22 | #25 | Date-only bounds compare whole days; timestamps with offsets compare in UTC | Deterministic date filtering |
+| 2026-12-22 | #22 | FastAPI with uvicorn, sync handlers, a two-worker thread pool for long jobs | Minimal stack that reuses pydantic contracts; business logic stays framework free |
+| 2026-12-22 | #22 | Job status is held in memory; persisted active runs are failed at startup | A job cannot outlive its process, so nothing should claim it can |
+| 2026-12-22 | #23 | Vanilla ES modules and hand-drawn SVG charts, no build step or CDN | Works offline and data only reaches the page as text |
+| 2026-12-22 | #23 | Session id is kept in the URL hash; current selection is read from the server | Reload restores state without browser storage |
