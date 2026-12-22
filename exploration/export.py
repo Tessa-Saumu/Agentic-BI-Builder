@@ -139,8 +139,11 @@ class ExportSpecStore:
         path = self._path(spec.session_id, spec.content_hash)
         path.parent.mkdir(parents=True, exist_ok=True)
         partial = path.with_name(f"{uuid.uuid4().hex[:8]}.partial")
-        partial.write_text(spec.model_dump_json(indent=2), encoding="utf-8")
-        os.replace(partial, path)
+        try:
+            partial.write_text(spec.model_dump_json(indent=2), encoding="utf-8")
+            os.replace(partial, path)
+        finally:
+            partial.unlink(missing_ok=True)
         return path
 
     def load(self, session_id: str, content_hash: str) -> ExportSpec:
@@ -181,7 +184,10 @@ class ExportHandler:
         except ExportBlocked as exc:
             blocked = [d.model_dump() for d in exc.diagnostics]
             return lambda: {"spec_id": None, "diagnostics": blocked}
-        self._specs.save(spec)
+        try:
+            self._specs.save(spec)
+        except OSError:  # no paths in the message
+            return _write_failed
         return lambda: self.run(spec)
 
     def run(self, spec: ExportSpec) -> dict:
@@ -194,3 +200,7 @@ class ExportHandler:
                 raise ExplorationError("The project could not be written. Try again.") from exc
         return {"spec_id": spec.content_hash, "diagnostics": [],
                 "analysis_ids": [i.analysis.analysis_id for i in spec.items]}
+
+
+def _write_failed() -> dict:
+    raise ExplorationError("The project could not be written. Try again.")

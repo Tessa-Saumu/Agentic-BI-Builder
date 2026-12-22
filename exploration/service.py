@@ -16,6 +16,7 @@ from exploration.relationships import RelationshipModel, decide
 from exploration.repository import ExplorationRepository
 from exploration.results import ResultStore
 from exploration.settings import Limits
+from exploration.timing import stage
 from exploration.visualization import from_ref
 
 Handler = Callable[[JobRequest], dict]
@@ -46,17 +47,23 @@ class ExplorationService:
         self.limits = limits
 
     def recover(self) -> int:
-        """Fail runs left active by a previous process."""
-        return sum(self._repository.fail_interrupted(s, INTERRUPTED)
-                   for s in self._repository.list_sessions())
+        """Fail runs left active by a previous process and drop its staged results."""
+        failed = 0
+        for session_id in self._repository.list_sessions():
+            failed += self._repository.fail_interrupted(session_id, INTERRUPTED)
+            analyses = self._repository.get_session(session_id).analyses
+            self._results.prune(session_id, {a.result.result_id for a in analyses})
+        return failed
 
     def upload(self, filename: str, content: bytes, more=()) -> JobStatus:
         """Create a session and its initial analyses in the background."""
         session_id = uuid.uuid4().hex
 
         def work() -> dict:
-            self._ingestion.ingest(session_id, filename, content, more)
-            outcome = self._initial.generate(session_id)
+            with stage("ingest"):
+                self._ingestion.ingest(session_id, filename, content, more)
+            with stage("analyse"):
+                outcome = self._initial.generate(session_id)
             explanation = outcome.explanation
             if explanation and explanation.startswith("No analyses could be proposed"):
                 explanation = "No analyses could be proposed."  # provider text stays private
