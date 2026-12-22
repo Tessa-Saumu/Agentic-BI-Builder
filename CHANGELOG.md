@@ -126,3 +126,7 @@
 
 ### #38 End-to-end validation
 - Added tests/e2e journeys (service and Edge), scripts/check_tmdl.ps1 and docs/v2/validation.md.
+
+### #39 Documentation
+- README V2 section, completed V2 architecture, regenerated STRUCTURE.md, v2.0.0 release notes draft.
+- Ignore the local session directory `.exploration-data/`.

@@ -2,6 +2,53 @@
 
 A workflow profiles one data file, uses AI to propose business metrics, checks calculations and generates editable Power BI project files.
 
+## V2: exploration-first local app
+
+V2 adds a local web app where you explore before you export: upload CSV data, get initial analyses, ask follow-up questions, branch from any earlier step, save the analyses you want and export only those as a native Power BI Project. The v1 workflow and browser demo below are unchanged.
+
+![V2 demo](assets/v2/demo_v2.gif)
+
+![Exploration workspace and comparison](assets/v2/workspace_comparison.png)
+
+### Quickstart
+
+Python 3.10 to 3.12 (V2 was verified on 3.12.0 and Windows only). From the repository root:
+
+```bash
+python -m venv .venv
+# Activate the environment for your operating system.
+python -m pip install -r requirements.txt
+python -m exploration --data-dir .exploration-data --test-backend
+```
+
+Open `http://127.0.0.1:8000` (change the port with `--port`). `--test-backend` needs no key and makes no provider calls; its interpreter is deterministic and understands a limited set of phrasings.
+
+### Provider configuration
+
+Drop `--test-backend` to use a live provider. Set `LLM_PROVIDER` to `gemini` (default) or `mistral` and the matching `GEMINI_API_KEY` or `MISTRAL_API_KEY` in your shell environment; model variables are listed in [.env.example](.env.example). `python -m exploration` does not read a `.env` file itself. Live provider behaviour has not been verified for V2.
+
+### Sessions and resume
+
+Sessions, history, uploaded sources and results are stored under `--data-dir`. Restart with the same directory to resume. Runs interrupted by a restart are marked failed and can be retried. The app has no authentication and no session list: it is for one local user, and a session is reached by its random id, so keep its address. `.exploration-data/` is ignored by git; uploads in any other directory inside the repository are your responsibility.
+
+### Input limits
+
+CSV only, UTF-8. Defaults from [exploration/settings.py](exploration/settings.py): 100 MiB per upload (all files together), 1,000,000 rows, 200 columns, 10 s query timeout, 100,000 rows or 50,000,000 bytes per result. Several related CSV files can be uploaded together; only confirmed many-to-one relationships are joined.
+
+### Export saved analyses
+
+1. Save (pin) the analyses you want in the workspace.
+2. Start the export and download the zip.
+3. Extract it to a short path and open the `.pbip` in Power BI Desktop.
+4. Home > Transform data > Edit parameters: set `SourceFolder` to the extracted folder that contains `data`, without a trailing backslash.
+5. Apply changes, then Refresh. Visuals marked "(snapshot)" show the saved result and do not recalculate.
+
+Opening and refreshing a V2 export in Power BI Desktop has not been verified yet.
+
+### V2 documentation
+
+[Architecture](docs/v2/architecture.md), [release notes draft](docs/v2/release_notes.md), [validation evidence](docs/v2/validation.md), [performance](docs/v2/performance.md), [decision log](docs/v2/decision_log.md), [v1 baseline](docs/v2/baseline.md).
+
 ## The problem
 
 Starting a business-intelligence report means inspecting a dataset, choosing useful measures, writing calculations and building the report structure. I wanted to explore which parts an AI-assisted workflow could handle while keeping its suggestions checkable.
