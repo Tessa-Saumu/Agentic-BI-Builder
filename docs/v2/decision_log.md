@@ -81,3 +81,4 @@
 | 2026-12-22 | #37 | Unexpected job errors log only the exception type | Provider text could contain secrets |
 | 2026-12-22 | #37 | The tree is replaced only when its markup changes | An identical redraw between mouse down and up lost the click |
 | 2026-12-22 | #37 | A provider outage fails the run with a retry message; only a malformed reply asks for a rephrase | Rephrasing cannot fix a timeout, rate limit or missing key |
+| 2026-12-22 | #38 | Online Retail journey uses the first 20,000 rows | Keeps the tests fast and deterministic |

@@ -123,3 +123,6 @@
 - The follow-up form shows elapsed time, blocks double submission and offers Retry.
 - Fixed a tree redraw that could swallow a click.
 - `scripts/measure_latency.py` and `docs/v2/performance.md`.
+
+### #38 End-to-end validation
+- Added tests/e2e journeys (service and Edge), scripts/check_tmdl.ps1 and docs/v2/validation.md.
