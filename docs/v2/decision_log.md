@@ -32,3 +32,7 @@
 | 2026-12-22 | #24 | The model returns explicit operations; code applies them to the parent analysis | Untargeted state cannot be changed by the model |
 | 2026-12-22 | #24 | A comparison on a filtered field moves that filter into the left cohort | A shared filter would leave the other cohort empty |
 | 2026-12-22 | #24 | Several plausible revenue or order columns lead to clarification | Never guess a metric definition |
+| 2026-12-22 | #22 | FastAPI with uvicorn, sync handlers, a two-worker thread pool for long jobs | Minimal stack that reuses pydantic contracts; business logic stays framework free |
+| 2026-12-22 | #22 | Job status is held in memory; persisted active runs are failed at startup | A job cannot outlive its process, so nothing should claim it can |
+| 2026-12-22 | #23 | Vanilla ES modules and hand-drawn SVG charts, no build step or CDN | Works offline and data only reaches the page as text |
+| 2026-12-22 | #23 | Session id is kept in the URL hash; current selection is read from the server | Reload restores state without browser storage |

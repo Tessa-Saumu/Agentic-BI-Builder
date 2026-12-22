@@ -1,0 +1,136 @@
+// State and event wiring. The session id lives in the URL hash.
+import { finished, get, post, upload } from "./api.js";
+import { el } from "./dom.js";
+import { details, render } from "./render.js";
+import { tree } from "./tree.js";
+
+const $ = (id) => document.getElementById(id);
+let sessionId = location.hash.slice(1);
+let session = null;
+let chosen = null;          // the newest explicit selection
+let writes = Promise.resolve(); // changes run one at a time, so revisions stay current
+
+const base = () => `/api/sessions/${sessionId}`;
+const nodeUrl = (id) => `${base()}/analyses/${id}`;
+
+function status(message, failed = false) {
+  $("status").textContent = message;
+  $("status").className = failed ? "error" : "";
+}
+
+function change(action) {
+  writes = writes.then(action).catch(async (error) => {
+    status(error.message, true);
+    session = await get(base()).catch(() => session); // pick up the current revision
+  });
+  return writes;
+}
+
+function drawTree() {
+  const focused = document.activeElement?.dataset?.id;
+  $("tree").replaceChildren(tree(session.analyses, chosen, open));
+  if (focused) $("tree").querySelector(`[data-id="${focused}"]`)?.focus();
+  $("ask").querySelector("button").disabled = !chosen;
+}
+
+async function show(id) {
+  status("Loading analysis...");
+  try {
+    const view = await get(nodeUrl(id));
+    if (id !== chosen) return;
+    $("analysis").replaceChildren(el("h1", {}, view.node.title), actions(view.node),
+      ...render(view), details(view));
+    status("");
+  } catch (error) {
+    if (id === chosen) status(error.message, true);
+  }
+}
+
+function open(id) {
+  chosen = id;
+  drawTree();
+  show(id);
+  const owner = sessionId;
+  change(async () => {
+    if (id !== chosen || owner !== sessionId) return;
+    session = await post(`${base()}/select`, { analysis_id: id, expected_revision: session.revision });
+    drawTree();
+  });
+}
+
+function update(id, verb, body) {
+  change(async () => {
+    session = await post(`${nodeUrl(id)}/${verb}`, body);
+    drawTree();
+    if (id === chosen) await show(id);
+  });
+}
+
+function actions(node) {
+  const title = el("input", { "aria-label": "New title", value: node.title, maxlength: "200", required: "" });
+  return el("div", { class: "actions" },
+    el("form", { class: "actions", onsubmit: (event) => {
+      event.preventDefault();
+      update(node.analysis_id, "rename", { title: title.value });
+    } }, title, el("button", {}, "Rename")),
+    el("button", { type: "button", onclick: () => update(node.analysis_id, node.saved ? "unpin" : "pin") },
+      node.saved ? "Unpin" : "Pin"),
+    el("button", { type: "button", onclick: () => $("message").focus() }, "Continue from here"));
+}
+
+async function load(id) {
+  sessionId = id;
+  chosen = null;
+  try {
+    session = await get(base());
+  } catch (error) {
+    status(error.message, true);
+    return;
+  }
+  chosen = session.current_analysis_id;
+  drawTree();
+  if (chosen) await show(chosen);
+  else $("analysis").replaceChildren(el("p", {}, "This dataset has no analyses."));
+}
+
+$("upload").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = event.target.querySelector("button");
+  button.disabled = true;
+  status("Uploading and analysing...");
+  try {
+    const job = await finished(await upload($("file").files[0]));
+    if (job.status === "failed") throw new Error(job.error.message);
+    location.hash = job.session_id;
+    $("messages").replaceChildren();
+    await load(job.session_id);
+    if (!job.result.analysis_ids.length) status(job.result.explanation ?? "No analysis is possible.", true);
+  } catch (error) {
+    status(error.message, true); // the previous analysis stays on screen
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("ask").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!chosen) return;
+  const message = $("message").value;
+  const item = el("li", {}, `${message}: pending`);
+  $("messages").append(item);
+  const owner = sessionId;
+  try {
+    await writes;
+    const job = await finished(await post(`/api/sessions/${owner}/transitions`, {
+      session_id: owner, parent_analysis_id: chosen, message,
+      request_id: crypto.randomUUID(), expected_revision: session.revision }));
+    if (job.status === "failed") throw new Error(job.error.message);
+    item.textContent = `${message}: done`;
+    if (owner === sessionId) { session = await get(base()); drawTree(); } // never moves the selection
+  } catch (error) {
+    item.textContent = `${message}: ${error.message}`;
+    item.className = "error";
+  }
+});
+
+if (sessionId) load(sessionId);

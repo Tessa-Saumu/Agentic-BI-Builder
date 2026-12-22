@@ -48,3 +48,11 @@
 ### #24 Parse conversational requests into validated state transitions
 - `exploration/intent.py`: structured intent operations and a pure `apply_intent` returning a plan, clarification or unsupported outcome.
 - `exploration/catalog.py`: `revenue`, `orders` and `revenue_per_order` metrics, offered only when unambiguous.
+### #22 Application service and web request contracts
+- `ExplorationService` with typed contracts and injected transition and export handlers (not available yet).
+- FastAPI adapter with background jobs, stable error shapes, payload cap and loopback binding.
+- Launch with `python -m exploration --data-dir DIR` (`--test-backend` for deterministic proposals).
+
+### #23 Three-region exploration workspace
+- Static vanilla JS workspace with upload, history tree, charts and tables, details, rename, pin and unpin, and conversational input.
+- Browser tests with Playwright on Microsoft Edge, skipped when unavailable.
