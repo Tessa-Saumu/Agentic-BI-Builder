@@ -48,3 +48,7 @@
 | 2026-12-22 | #28 | A zero MAD series gets no scores and reports `zero_mad`; no fallback scale | A second method would be unexplained to users and could invent flags |
 | 2026-12-22 | #28 | Threshold 3.5 (range 1 to 10), minimum 5 finite values (range 3 to 1000), flag only when the absolute score exceeds the threshold | Fixed, reproducible defaults with validated bounds |
 | 2026-12-22 | #28 | Null and non-finite values are excluded with a warning and kept as rows without a score | Flags must still join to the original rows |
+| 2026-12-22 | #27 | Flat means abs(slope) <= flat_tolerance (default 1e-9, metric units per grain period) | Explicit and caller-adjustable |
+| 2026-12-22 | #27 | Percentage change needs a positive prior value; zero and negative priors get a status | A ratio against them misleads |
+| 2026-12-22 | #27 | Missing values and periods are reported; zero filling only with missing_policy="zero" | Never invent data by default |
+| 2026-12-22 | #27 | No change is computed across a missing period | It would not be a per-period change |

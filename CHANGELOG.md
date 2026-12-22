@@ -73,3 +73,6 @@
 - Added `analysis_tools/anomaly.py`: median/MAD modified z-score per series, typed frozen input and output, bounded threshold and minimum sample count.
 - Series that cannot be assessed report `insufficient_data`, `constant_series` or `zero_mad` with warnings instead of an empty finding.
 - Not yet wired into the exploration graph (#30).
+
+### #27 Trend analysis tool
+- Added `analysis_tools/trend.py`: per-series least-squares slope over elapsed time, per-period changes with explicit statuses, chart bindings and supporting rows. Not wired into the graph (#30).
