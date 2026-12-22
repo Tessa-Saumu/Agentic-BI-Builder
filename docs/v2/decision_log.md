@@ -63,3 +63,8 @@
 | 2026-12-22 | #30 | Comparison, trend and anomaly drop the inherited sort and row limit | Tools need complete data in key order |
 | 2026-12-22 | #30 | Trend and anomaly require one bucketed date or numeric dimension | Order is otherwise undefined |
 | 2026-12-22 | #30 | Interpretation text is templated from tool statistics | Deterministic and testable, no model call |
+| 2026-12-22 | #35 | LEFT JOIN from the metric's table toward unique keys only | Facts are never multiplied and unmatched keys stay visible |
+| 2026-12-22 | #35 | A metric's operands (ratio parts included) must come from one table | No implicit mixing of grains |
+| 2026-12-22 | #35 | All fields are offered; unreachable ones are refused by the planner | The user gets a message naming the relationship to confirm |
+| 2026-12-22 | #35 | Initial analyses stay single-table on the main table | Relationships are unconfirmed at upload time |
+| 2026-12-22 | #35 | A chart-only change keeps the parent's relationship context | The stored result is reused, not re-queried |

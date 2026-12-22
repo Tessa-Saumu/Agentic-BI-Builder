@@ -58,7 +58,7 @@ def run_query(data: DataSource, results: ResultStore, session_id: str, dataset: 
 
 
 def _rows(data: DataSource, query: ExecutedQuery, plan: Plan) -> list[tuple]:
-    names, rows = data.query(query.sql, query.params)
+    names, rows = data.query(query.sql, query.params, plan.tables)
     if names != tuple(c.name for c in plan.columns):
         raise QueryRejected("query result does not match the planned columns")
     return rows

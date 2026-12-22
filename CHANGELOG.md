@@ -92,3 +92,9 @@
 - Each child stores tool name, method, version, parameters, result, warnings, interpretation and every executed query (`Analysis.tool_runs`).
 - The workspace draws cohort series with a legend, anomaly markers, a difference table, statistics, interpretation and warnings.
 - The keyword test interpreter understands "show the trend", "find anomalies" and "compare with Germany".
+
+### #35 Controlled joins across related tables
+- Follow-ups can filter and group by fields of related tables, joined with LEFT JOIN along confirmed many-to-one relationships (`exploration/joins.py`). Unmatched or empty keys appear as a null group.
+- Metrics stay at the grain of their own table. Joins that would repeat fact rows, metrics mixing tables, missing or unconfirmed relationships, ambiguous paths and many-to-many are refused with a message, and the parent is unchanged.
+- Children record `relationship_ids` and `relationship_model_version`; the read-only query guard allows only the tables the plan names.
+- Equal column names from two tables are prefixed with the table in results. The test interpreter understands Kenya, South Africa and "by product".

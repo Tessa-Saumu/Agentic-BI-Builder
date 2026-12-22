@@ -16,9 +16,12 @@ from agent.llm_client import call_llm
 from exploration.catalog import MetricCatalog
 from exploration.datasource import DataSource, quote
 from exploration.errors import QueryError
+from exploration.joins import MissingJoin
 from exploration.models import (Analysis, Anomaly, Cohort, ColumnOperand, Comparison,
                                 DatasetState, Dimension, FieldRef, Filter, FilterOp, Metric,
                                 NoMode, ProductOperand, Sort, Trend)
+from exploration.planner import plan_query
+from exploration.relationships import RelationshipModel
 
 
 class MetricRequest(BaseModel):
@@ -112,26 +115,29 @@ def build_prompt(question: str, parent: Analysis, dataset: DatasetState,
 
 
 def interpret(question: str, parent: Analysis, dataset: DatasetState,
-              catalog: MetricCatalog, data: DataSource, caller: Caller = llm_caller) -> Outcome:
+              catalog: MetricCatalog, data: DataSource, caller: Caller = llm_caller,
+              relationships: RelationshipModel | None = None) -> Outcome:
     try:
         reply = caller(SYSTEM_PROMPT, build_prompt(question, parent, dataset, catalog))
         intent = Intent.model_validate(reply.model_dump() if isinstance(reply, BaseModel)
                                        else reply)
     except Exception:  # any provider or parsing failure
         return Clarification("I could not interpret that request. Please rephrase it.")
-    return apply_intent(parent, intent, dataset, catalog, data)
+    return apply_intent(parent, intent, dataset, catalog, data, relationships)
 
 
 def apply_intent(parent: Analysis, intent: Intent, dataset: DatasetState,
-                 catalog: MetricCatalog, data: DataSource) -> Outcome:
+                 catalog: MetricCatalog, data: DataSource,
+                 relationships: RelationshipModel | None = None) -> Outcome:
     """The parent with the requested operations applied, fully validated."""
     if intent.outcome == "unsupported":
         return Unsupported(intent.message or "That request is not supported.")
     if intent.outcome == "clarification" or not intent.operations:
         return Clarification(intent.message or "What would you like to change?")
     try:
-        return _Change(parent, dataset, catalog, data).apply(intent.operations)
-    except (_Ask, QueryError) as exc:
+        change = _Change(parent, dataset, catalog, data, relationships)
+        return change.apply(intent.operations)
+    except (_Ask, MissingJoin, QueryError) as exc:
         return Clarification(str(exc))
     except ValueError as exc:
         return Unsupported(str(exc))
@@ -147,7 +153,8 @@ _ALIASES = (("uk", "united kingdom", "great britain", "gb"),
 
 
 class _Change:
-    def __init__(self, parent, dataset, catalog, data):
+    def __init__(self, parent, dataset, catalog, data, relationships=None):
+        self.parent, self.relationships = parent, relationships
         self.dataset, self.catalog, self.data = dataset, catalog, data
         self.metrics, self.filters = parent.metrics, parent.filters
         self.dimensions, self.sorts = parent.dimensions, parent.sorts
@@ -184,7 +191,8 @@ class _Change:
             return text
         column = quote(ref.column)
         _, rows = self.data.query(f"SELECT DISTINCT {column} FROM {quote(ref.table)} "
-                                  f"WHERE {column} IS NOT NULL")
+                                  f"WHERE {column} IS NOT NULL",
+                                  tables=(ref.table,))
         values = [row[0] for row in rows]
         if text in values:
             return text
@@ -295,6 +303,16 @@ class _Change:
             raise _Ask("Which analysis mode do you want?")
         self.mode = modes[operation.mode]()
 
+    def _check_joins(self) -> None:
+        """Refuse unsafe joins before anything runs; unchanged data is not re-planned."""
+        fields = ("metrics", "filters", "dimensions", "comparison")
+        if all(getattr(self, f) == getattr(self.parent, f) for f in fields):
+            return
+        cohorts = ((self.comparison.left, self.comparison.right) if self.comparison else ())
+        for extra in [c.filters for c in cohorts] or [()]:
+            plan_query(self.dataset, self.metrics, self.dimensions,
+                       filters=(*self.filters, *extra), relationships=self.relationships)
+
     def _chart_problem(self) -> str | None:
         count = len(self.dimensions)
         if self.chart == "kpi" and count:
@@ -316,6 +334,7 @@ class _Change:
             raise _Ask(f"Over which field should the {self.mode.kind} analysis run?")
         if self.chart_requested and self._chart_problem():
             raise ValueError(self._chart_problem())
+        self._check_joins()
         chart = None if self.chart_requested is False and self._chart_problem() else self.chart
         return AnalysisPlan(self.metrics, self.filters, self.dimensions, self.sorts,
                             self.limit, self.mode, self.comparison, chart)
