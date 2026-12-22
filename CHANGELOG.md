@@ -44,3 +44,8 @@
 - Added `exploration/initial.py` with injected proposers (`proposals.py` LLM, `heuristics.py` key-free fallback).
 - Added minimal safe SQL generation and read-only execution (`planner.py`, `execution.py`).
 - Added `tests/test_initial_analyses.py` and `tests/test_query_planner.py`.
+
+### #22 Application service and web request contracts
+- `ExplorationService` with typed contracts and injected transition and export handlers (not available yet).
+- FastAPI adapter with background jobs, stable error shapes, payload cap and loopback binding.
+- Launch with `python -m exploration --data-dir DIR` (`--test-backend` for deterministic proposals).
