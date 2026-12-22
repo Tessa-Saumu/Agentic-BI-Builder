@@ -272,6 +272,19 @@ class VisualizationRef(Frozen):
 
 # --- analyses, transitions, export ---------------------------------------
 
+class ToolRun(Frozen):
+    """Provenance of one analytical tool; JSON strings keep the payload immutable."""
+
+    tool: Id
+    method: Id
+    version: Id
+    parameters_json: str
+    result_json: str
+    warnings: tuple[str, ...] = ()
+    queries: tuple[ExecutedQuery, ...] = ()
+    interpretation: tuple[str, ...] = ()
+
+
 class Analysis(Versioned):
     """A completed, immutable analytical snapshot."""
 
@@ -289,6 +302,7 @@ class Analysis(Versioned):
     limit: int | None = Field(default=None, ge=1)
     mode: Mode = Field(default_factory=NoMode)
     comparison: Comparison | None = None  # combines with any mode
+    tool_runs: tuple[ToolRun, ...] = ()
     query: ExecutedQuery
     result: ResultReference
     visualization: VisualizationRef

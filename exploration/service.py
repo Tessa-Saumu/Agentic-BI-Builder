@@ -101,7 +101,8 @@ class ExplorationService:
             lineage.append({"analysis_id": parent, "title": session.meta[parent].title})
             parent = self._repository.get_analysis(session_id, parent).parent_id
         fields = analysis.model_dump(mode="json", include={
-            "question", "metrics", "filters", "dimensions", "sorts", "comparison", "query"})
+            "question", "metrics", "filters", "dimensions", "sorts", "comparison", "query",
+            "tool_runs"})
         tables = [t.name for t in session.dataset.tables]
         return AnalysisView(
             node=_node(session, analysis),

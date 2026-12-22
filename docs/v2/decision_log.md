@@ -48,3 +48,18 @@
 | 2026-12-22 | #34 | Relationship ends are stored as `from_field` and `to_field` | `from` is a reserved word in Python |
 | 2026-12-22 | #34 | Multi-table analyses read only the main table (most outgoing candidates, then most rows), enforced by the SQLite authorizer | Unconfirmed relationships cannot be used; cross-table analysis is #35 |
 | 2026-12-22 | #34 | A confirmation that would create a cycle or a second path is refused until the other relationship is rejected | Confirmed paths stay unambiguous |
+| 2026-12-22 | #29 | Relative delta is (left - right) / right, a fraction, and is null for a zero or negative baseline, with a status | A negative baseline flips the sign and misleads; the absolute delta is still given |
+| 2026-12-22 | #29 | A baseline cohort includes the selected group unless its filters exclude it, and the result records which | The default "All" baseline is the overall total |
+| 2026-12-22 | #29 | A bucket reaching outside a side's covered days is marked incomplete; the caller supplies coverage | The tool cannot infer completeness from aggregated rows |
+| 2026-12-22 | #28 | A zero MAD series gets no scores and reports `zero_mad`; no fallback scale | A second method would be unexplained to users and could invent flags |
+| 2026-12-22 | #28 | Threshold 3.5 (range 1 to 10), minimum 5 finite values (range 3 to 1000), flag only when the absolute score exceeds the threshold | Fixed, reproducible defaults with validated bounds |
+| 2026-12-22 | #28 | Null and non-finite values are excluded with a warning and kept as rows without a score | Flags must still join to the original rows |
+| 2026-12-22 | #27 | Flat means abs(slope) <= flat_tolerance (default 1e-9, metric units per grain period) | Explicit and caller-adjustable |
+| 2026-12-22 | #27 | Percentage change needs a positive prior value; zero and negative priors get a status | A ratio against them misleads |
+| 2026-12-22 | #27 | Missing values and periods are reported; zero filling only with missing_policy="zero" | Never invent data by default |
+| 2026-12-22 | #27 | No change is computed across a missing period | It would not be a per-period change |
+| 2026-12-22 | #30 | Tool provenance is a frozen `ToolRun` tuple with JSON strings, defaulting to empty | Older stored analyses still load and the payload stays immutable |
+| 2026-12-22 | #30 | Comparison stores one wide result; cohort result files are deleted and their SQL kept | One child, one result, full provenance |
+| 2026-12-22 | #30 | Comparison, trend and anomaly drop the inherited sort and row limit | Tools need complete data in key order |
+| 2026-12-22 | #30 | Trend and anomaly require one bucketed date or numeric dimension | Order is otherwise undefined |
+| 2026-12-22 | #30 | Interpretation text is templated from tool statistics | Deterministic and testable, no model call |

@@ -165,9 +165,6 @@ def test_follow_up_opens_the_child_and_explains_other_outcomes(page, tmp_path):
     page.click("#ask button")
     expect(page.locator("h1")).to_have_text("as a table")
     expect(current(page)).to_contain_text("as a table")
-    page.fill("#message", "show the trend")
-    page.click("#ask button")
-    expect(page.locator("#messages li").last).to_contain_text("not supported yet")
     page.fill("#message", "do something")
     page.click("#ask button")
     expect(page.locator("#messages li").last).to_contain_text("What would you like to change?")
@@ -188,3 +185,28 @@ def test_relationships_are_confirmed_with_the_keyboard(page, tmp_path, server):
     expect(panel).to_contain_text("Relationships (version 2)")
     expect(panel).to_contain_text(f"{link} (many to one, confirmed)")
     expect(button).to_be_focused()
+
+
+def test_comparison_and_anomalies_are_drawn_with_legend_and_text(page, tmp_path):
+    rows = "".join(
+        f"U{m},2026-{m:02d}-01,United Kingdom,1,{uk}\nG{m},2026-{m:02d}-02,Germany,1,{de}\n"
+        for m, uk, de in zip(range(1, 7), (10, 12, 14, 16, 18, 100), (20, 22, 20, 22, 20, 22)))
+    upload(page, tmp_path, b"order_id,order_date,country,quantity,unit_price\n" + rows.encode())
+    page.click("#tree button >> text=Revenue by month")
+    for message in ("only the UK", "compare with Germany", "find anomalies"):
+        page.fill("#message", message)
+        page.click("#ask button")
+        expect(page.locator("h1")).to_have_text(message)
+    expect(page.locator("figure")).to_have_count(1)
+    expect(page.locator("figure p")).to_contain_text("Germany")
+    expect(page.locator("figure circle.anomaly")).to_have_count(1)
+    expect(page.locator("#anomalies")).to_contain_text("United Kingdom 2026-06: high")
+    expect(page.locator("#interpretation")).to_contain_text("Germany: 0 anomalies")
+    expect(page.locator("#statistics")).to_contain_text("United Kingdom median: 15")
+    expect(page.locator("#warnings")).to_contain_text("Seasonality")
+    expect(page.locator("main th", has_text="absolute change")).to_have_count(1)
+    page.fill("#message", "show the trend")
+    page.click("#ask button")
+    expect(page.locator("h1")).to_have_text("show the trend")
+    expect(page.locator("#statistics")).to_contain_text("United Kingdom slope: 13.4285")
+    expect(page.locator("#interpretation")).to_contain_text("Germany: increasing")
