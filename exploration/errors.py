@@ -31,3 +31,11 @@ class SourceChanged(ExplorationError):
 
 class SchemaVersionError(ExplorationError):
     """The database was written by a newer version of the application."""
+
+
+class IngestionError(ExplorationError):
+    """The upload was rejected; the message says how to fix it."""
+
+
+class ResultCorrupt(ExplorationError):
+    """A stored result is missing or no longer matches its reference."""
