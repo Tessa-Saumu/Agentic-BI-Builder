@@ -2,6 +2,7 @@
 import threading
 import time
 import uuid
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -227,7 +228,10 @@ def test_saved_panel_orders_selects_exports_and_unpins(page, server, tmp_path):
     panel.get_by_label("Export Second").check()
     panel.get_by_role("button", name="Export selected").click()
     panel.get_by_role("link", name="Export specification for 2 analyses").wait_for()
-    spec_url = panel.locator("#export-result a").get_attribute("href")
+    with page.expect_download() as download:
+        panel.get_by_role("link", name="Download Power BI project (.zip)").click()
+    assert zipfile.is_zipfile(download.value.path())
+    spec_url = panel.get_by_role("link", name="Export specification").get_attribute("href")
     spec = page.request.get(server[0] + spec_url).json()
     assert [i["title"] for i in spec["items"]] == ["Second", "First"]
     panel.get_by_role("button", name="Open First").click()

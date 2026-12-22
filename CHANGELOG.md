@@ -105,3 +105,8 @@
 ### #32 Export mappings
 - pbir/analysis_adapter.py maps plain aggregates and ratios to live DAX with all typed filters; everything else becomes a labelled snapshot table carrying source fingerprint, method and parameters.
 - A visual that is live reads the source CSV and recalculates on refresh; a snapshot visual has "(snapshot)" in its title and stays fixed to the saved result.
+
+### #33 PBIP compile and download
+- pbir/compiler/curated.py writes several tables and several measures per visual, one page per analysis; the v1 serialiser is unchanged.
+- The saved panel exports and downloads a zip with the .pbip, Report, SemanticModel, theme files, data CSVs, manifest.json and README; the SourceFolder parameter sets the extraction folder.
+- A failed export keeps the previous download. Power BI Desktop open and Refresh has not been run.
