@@ -90,7 +90,7 @@ async function load(id) {
   }
   chosen = session.current_analysis_id;
   drawTree();
-  await review($("relationships"), base(), status);
+  review($("relationships"), base(), status).catch((error) => status(error.message, true));
   if (chosen) await show(chosen);
   else $("analysis").replaceChildren(el("p", {}, "This dataset has no analyses."));
 }
