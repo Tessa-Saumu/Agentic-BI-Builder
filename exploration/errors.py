@@ -39,3 +39,7 @@ class IngestionError(ExplorationError):
 
 class ResultCorrupt(ExplorationError):
     """A stored result is missing or no longer matches its reference."""
+
+
+class VisualizationError(ExplorationError):
+    """The specification does not fit the result it is bound to."""

@@ -60,3 +60,50 @@ The v1 adapter translates KPI SQL to DAX, records per-KPI translation errors on 
 - Duplicate (case-insensitive) or blank column names, ragged rows, non-UTF-8 text and limit breaches are rejected. Limits are in `exploration/settings.py`.
 
 `exploration/results.py` stores every ordered row of a result with its schema, row count, query hash, source fingerprint and checksum. `rows` returns the complete result; `preview` is for prompts only. No chart sampling exists. Source files and referenced results are kept as long as the history; `cleanup` removes only the derived database and unreferenced results.
+
+## Visualization specification
+
+`exploration/visualization.py` defines one library-independent spec for `kpi`, `line`, `bar` and `table`, mapped to the compiler types `card`, `lineChart`, `barChart` and `table`. It is stored as JSON in `Analysis.visualization`.
+
+- Bindings name result columns. A metric column is named by its metric id (a wide comparison adds `<id>__<cohort>`); a grouped column by `dimension_column` (`when_month`).
+- `build_spec` is deterministic and `validate_spec` checks a spec against result columns and rows before rendering or export.
+- A line needs an ordered x axis, ascending within each series. Null x values are not plotted and null measures are gaps (`null_display`). Empty results show `empty_message`.
+- `annotations` and `statistics` hold plain values only.
+- The spec never contains rows. The stored result stays complete; `reduction` states how many of `total_rows` are displayed (`method: head` takes the first rows in result order).
+
+```json
+{
+  "schema_version": 1,
+  "type": "line",
+  "title": "Revenue by month",
+  "dimensions": [
+    {
+      "column": "when_month",
+      "label": "when_month",
+      "format": "date",
+      "unit": "",
+      "metric_id": null
+    }
+  ],
+  "measures": [
+    {
+      "column": "revenue",
+      "label": "Revenue",
+      "format": "number",
+      "unit": "",
+      "metric_id": "revenue"
+    }
+  ],
+  "series": null,
+  "sort": [],
+  "null_display": "gap",
+  "empty_message": "No rows match this analysis.",
+  "reduction": {
+    "shown_rows": 2,
+    "total_rows": 2,
+    "method": "none"
+  },
+  "annotations": [],
+  "statistics": []
+}
+```
