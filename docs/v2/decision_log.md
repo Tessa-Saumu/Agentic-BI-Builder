@@ -63,6 +63,11 @@
 | 2026-12-22 | #30 | Comparison, trend and anomaly drop the inherited sort and row limit | Tools need complete data in key order |
 | 2026-12-22 | #30 | Trend and anomaly require one bucketed date or numeric dimension | Order is otherwise undefined |
 | 2026-12-22 | #30 | Interpretation text is templated from tool statistics | Deterministic and testable, no model call |
+| 2026-12-22 | #35 | LEFT JOIN from the metric's table toward unique keys only | Facts are never multiplied and unmatched keys stay visible |
+| 2026-12-22 | #35 | A metric's operands (ratio parts included) must come from one table | No implicit mixing of grains |
+| 2026-12-22 | #35 | All fields are offered; unreachable ones are refused by the planner | The user gets a message naming the relationship to confirm |
+| 2026-12-22 | #35 | Initial analyses stay single-table on the main table | Relationships are unconfirmed at upload time |
+| 2026-12-22 | #35 | A chart-only change keeps the parent's relationship context | The stored result is reused, not re-queried |
 | 2026-12-22 | #31 | Freeze the export specification when the request is submitted | Later title or pin changes cannot alter an in-flight export |
 | 2026-12-22 | #31 | Only pinned analyses can be exported; nothing else is appended | Saved history and export selection stay separate |
 | 2026-12-22 | #32 | Use live DAX only when it provably matches SQL; otherwise export a snapshot | DAX differs on case, blanks, dates and limits, and tool outputs have no faithful DAX form |

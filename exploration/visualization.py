@@ -88,6 +88,13 @@ def dimension_column(dimension: Dimension) -> str:
     return column if dimension.bucket == "none" else f"{column}_{dimension.bucket}"
 
 
+def dimension_columns(dimensions) -> list[str]:
+    """Result names; equal names from two tables are prefixed with the table."""
+    names = [dimension_column(d) for d in dimensions]
+    return [f"{d.field.table}_{n}" if names.count(n) > 1 else n
+            for d, n in zip(dimensions, names)]
+
+
 def to_ref(spec: VisualizationSpec) -> VisualizationRef:
     return VisualizationRef(type=spec.type, spec_version=spec.schema_version,
                             spec_json=spec.model_dump_json())
@@ -112,7 +119,7 @@ def build_spec(*, title: str, metrics: Sequence[Metric], dimensions: Sequence[Di
                statistics: Sequence[Statistic] = ()) -> VisualizationSpec:
     """Build and validate the spec; `series` names a column that splits the measures."""
     types = {c.name: c.type for c in columns}
-    grouped = [dimension_column(d) for d in dimensions]
+    grouped = dimension_columns(dimensions)
     chart = chart or _default_chart(grouped, types)
     if chart in ("line", "bar") and series is None and len(grouped) == 2:
         series = grouped[1]

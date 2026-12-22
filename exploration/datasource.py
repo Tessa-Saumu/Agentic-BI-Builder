@@ -20,9 +20,9 @@ def quote(name: str) -> str:
 _FUNCTIONS = {"sum", "avg", "min", "max", "count", "strftime", "date", "datetime", "nullif"}
 
 
-def _authorize(table, action, first, second) -> int:
+def _authorize(tables, action, first, second) -> int:
     allowed = (action == sqlite3.SQLITE_SELECT
-               or (action == sqlite3.SQLITE_READ and first == table)
+               or (action == sqlite3.SQLITE_READ and first in tables)
                or (action == sqlite3.SQLITE_FUNCTION and second.lower() in _FUNCTIONS))
     return sqlite3.SQLITE_OK if allowed else sqlite3.SQLITE_DENY
 
@@ -43,17 +43,19 @@ class DataSource:
     def __init__(self, path: Path, max_page_rows: int, *, timeout_seconds: float = 10.0,
                  max_rows: int = 100_000, max_bytes: int = 50_000_000,
                  table: str = TABLE):
-        self._table = table  # the only table a query may read
+        self._table = table  # readable unless a query names others
         self.path = Path(path)
         self._max_page_rows = max_page_rows
         self._timeout, self._max_rows, self._max_bytes = timeout_seconds, max_rows, max_bytes
 
-    def query(self, sql: str, params: tuple = ()) -> tuple[tuple[str, ...], list[tuple]]:
+    def query(self, sql: str, params: tuple = (),
+              tables: tuple[str, ...] = ()) -> tuple[tuple[str, ...], list[tuple]]:
         """Column names and every result row, or an explicit error."""
+        allowed = frozenset(tables or (self._table,))
         uri = f"{self.path.resolve().as_uri()}?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as conn:
             conn.set_authorizer(
-                lambda action, first, second, *_: _authorize(self._table, action, first, second))
+                lambda action, first, second, *_: _authorize(allowed, action, first, second))
             deadline = time.monotonic() + self._timeout
             conn.set_progress_handler(lambda: time.monotonic() >= deadline, 100)
             try:

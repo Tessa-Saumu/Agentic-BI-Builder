@@ -134,11 +134,11 @@ def test_unsafe_sql_is_rejected(path, sql):
 class FailsOnce(DataSource):
     calls = 0
 
-    def query(self, sql, params=()):
+    def query(self, sql, params=(), tables=()):
         self.calls += 1
         if self.calls == 1:
             raise sqlite3.OperationalError("boom")
-        return super().query(sql, params)
+        return super().query(sql, params, tables)
 
 
 def test_one_syntax_repair_is_accepted(path, tmp_path):
@@ -165,7 +165,7 @@ def test_repair_is_attempted_only_once(path, tmp_path):
     calls = []
 
     class AlwaysFails(DataSource):
-        def query(self, sql, params=()):
+        def query(self, sql, params=(), tables=()):
             raise sqlite3.OperationalError("boom")
 
     with pytest.raises(QueryError):

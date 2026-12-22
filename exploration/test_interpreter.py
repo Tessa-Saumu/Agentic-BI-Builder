@@ -6,7 +6,8 @@ import re
 
 from exploration.intent import Intent, Operation
 
-_COUNTRIES = {"uk": "United Kingdom", "germany": "Germany", "france": "France"}
+_COUNTRIES = {"uk": "United Kingdom", "germany": "Germany", "france": "France",
+              "kenya": "Kenya", "south africa": "South Africa"}
 
 
 def _operation(op: str, **values) -> Operation:
@@ -20,13 +21,20 @@ def keyword_caller(system_prompt: str, user_content: str) -> Intent:
     words = set(re.findall(r"\w+", request.lower()))
     operations = []
     compare = "compare" in words
-    country = next((f for f in fields if "country" in f.lower()), None)
+    countries = [f for f in fields if "country" in f.lower()]
+    country = next((f for f in countries if f.endswith((".country", ".country_name"))),
+                   next(iter(countries), None))
+    product = next((f for f in fields if f.endswith(".product_name")), None)
     for key, value in _COUNTRIES.items():
-        if key in words and country and compare:
+        named = re.search(rf"\b{key}\b", request.lower())
+        if named and country and compare:
             operations.append(_operation("set_comparison", field=country, values=[value]))
-        elif key in words and country:
+        elif named and country:
             operations.append(_operation("set_filter", field=country, operator="eq",
                                          values=[value]))
+    if product and ("by product" in request.lower() or (compare and "products" in words)):
+        operations.append(_operation("set_dimensions",
+                                     dimensions=[{"field": product, "bucket": "none"}]))
     if "per order" in request.lower():
         operations.append(_operation("replace_metric", metric={
             "catalog_id": "revenue_per_order", "kind": None, "column": None,

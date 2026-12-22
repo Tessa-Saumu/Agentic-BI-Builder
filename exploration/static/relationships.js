@@ -21,7 +21,7 @@ export async function review(panel, base, status) {
       } }, label);
     panel.replaceChildren(
       el("h2", {}, `Relationships (version ${model.version})`),
-      el("p", {}, "Analyses use only the main table; unconfirmed relationships are never used."),
+      el("p", {}, "Analyses join tables only through confirmed relationships."),
       el("ul", {}, ...model.relationships.map((link) => el("li", {},
         `${link.id} (many to one, ${link.status}). Confidence ${link.evidence.confidence}, ` +
         `overlap ${link.evidence.overlap}, unmatched rows ${link.evidence.orphan_rows}, ` +

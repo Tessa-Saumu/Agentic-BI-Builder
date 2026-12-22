@@ -134,10 +134,10 @@ def test_repair_is_bounded_to_one_attempt(app, monkeypatch):
     data = app.service._ingestion.load(app.sid).data
     original = data.query
 
-    def failing(sql, params=()):
+    def failing(sql, params=(), tables=()):
         if "GROUP BY" in sql:
             raise sqlite3.OperationalError("boom")
-        return original(sql, params)
+        return original(sql, params, tables)
 
     def repair(sql, error):
         calls.append(error)

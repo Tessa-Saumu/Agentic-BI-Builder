@@ -27,7 +27,7 @@ def unsupported_reason(plan, dataset) -> str | None:
             "such as a month.")
 
 
-def run_comparison(plan, dataset, execute):
+def run_comparison(plan, dataset, execute, relationships=None):
     """Query both cohorts over complete data and align them into one wide result.
 
     `execute(planned)` runs one planned query. Returns (plan, rows, run).
@@ -35,9 +35,11 @@ def run_comparison(plan, dataset, execute):
     metric = plan.metrics[0]
     cohorts = (plan.comparison.left, plan.comparison.right)
     scopes = comparison.effective_filters(plan.filters, plan.comparison)
-    sides, queries = [], []
+    sides, queries, joined = [], [], {}
     for cohort, scope in zip(cohorts, scopes):
-        planned = plan_query(dataset, plan.metrics, plan.dimensions, (), scope)
+        planned = plan_query(dataset, plan.metrics, plan.dimensions, (), scope,
+                             relationships=relationships)
+        joined.update(dict.fromkeys(planned.relationship_ids))
         result = execute(planned)
         queries.append(result.query)
         sides.append(comparison.Side(
@@ -65,7 +67,7 @@ def run_comparison(plan, dataset, execute):
                   parameters_json=plan.comparison.model_dump_json(),
                   result_json=outcome.model_dump_json(), warnings=warnings,
                   queries=tuple(queries), interpretation=text)
-    return Plan(queries[0], columns), rows, run
+    return Plan(queries[0], columns, relationship_ids=tuple(joined)), rows, run
 
 
 def run_mode(plan, columns: Sequence[ResultColumn], rows, query: ExecutedQuery):

@@ -35,6 +35,8 @@ class RunState(TypedDict, total=False):
     parent: Analysis
     dataset_version: int
     loaded: Any
+    relationships: Any  # the model version valid when the run started
+    joins: dict  # relationship fields of the child
     plan: AnalysisPlan
     query: Any
     reference: ResultReference
@@ -103,9 +105,11 @@ class ExplorationGraph:
                 loaded.dataset.dataset_id, loaded.dataset.version):
             raise Conflict("the selected analysis belongs to another dataset version")
         catalog = build_catalog(loaded.profile, loaded.dataset.tables[0].name)
+        model = self._repository.get_relationship_model(request.session_id)
         outcome = interpret(request.message, parent, loaded.dataset, catalog, loaded.data,
-                            self._caller)
-        found = {"parent": parent, "loaded": loaded, "dataset_version": parent.dataset_version}
+                            self._caller, model)
+        found = {"parent": parent, "loaded": loaded, "relationships": model,
+                 "dataset_version": parent.dataset_version}
         if isinstance(outcome, AnalysisPlan):
             return {**found, "plan": outcome}
         status = type(outcome).__name__.lower()  # clarification or unsupported
@@ -127,17 +131,19 @@ class ExplorationGraph:
             rows = self._results.rows(request.session_id, parent.result, dataset)
             return {"query": parent.query, "reference": parent.result,
                     "columns": parent.result.columns, "rows": rows, "staged": False,
-                    "runs": parent.tool_runs}
+                    "runs": parent.tool_runs, "joins": {
+                        "relationship_ids": parent.relationship_ids,
+                        "relationship_model_version": parent.relationship_model_version}}
         data = state["loaded"].data
         if plan.comparison is not None:
             return self._compare(state)
         planned = plan_query(dataset, plan.metrics, plan.dimensions, plan.sorts,
-                             plan.filters, plan.limit)
+                             plan.filters, plan.limit, state["relationships"])
         result = run_query(data, self._results, request.session_id, dataset,
                            planned, self._repair)
         found = {"query": result.query, "reference": result.reference,
                  "columns": planned.columns, "rows": result.rows, "staged": True,
-                 "runs": ()}
+                 "runs": (), "joins": _joins(state, planned)}
         if result.empty or all(v is None for row in result.rows
                                for v in row[len(plan.dimensions):]):
             self._discard(found | {"request": request})
@@ -154,14 +160,16 @@ class ExplorationGraph:
             self._results.delete(session, result.reference)  # only the wide result stays
             return result
 
-        planned, rows, run = run_comparison(plan, dataset, execute)
+        planned, rows, run = run_comparison(plan, dataset, execute,
+                                            state["relationships"])
         values = len(plan.dimensions)
         if all(v is None for row in rows for v in row[values:values + 2]):
             return self._end(request, "failed", "No data matches that request.")
         reference = self._results.save(session, dataset, planned.query.sql,
                                        planned.query.params, planned.columns, rows)
         return {"query": planned.query, "reference": reference, "columns": planned.columns,
-                "rows": rows, "staged": True, "runs": (run,)}
+                "rows": rows, "staged": True, "runs": (run,),
+                "joins": _joins(state, planned)}
 
     def _specify(self, state: RunState) -> dict:
         plan, runs = state["plan"], state["runs"]
@@ -188,7 +196,7 @@ class ExplorationGraph:
             metrics=plan.metrics, filters=plan.filters, dimensions=plan.dimensions,
             sorts=plan.sorts, limit=plan.limit, mode=plan.mode, comparison=plan.comparison,
             tool_runs=state["runs"], query=state["query"], result=state["reference"],
-            visualization=to_ref(state["spec"]))
+            visualization=to_ref(state["spec"]), **state["joins"])
         stored = self._repository.add_analysis(
             request.session_id, analysis, _title(request),
             request_id=request.request_id, expected_revision=request.expected_revision)
@@ -203,6 +211,12 @@ class ExplorationGraph:
     def _discard(self, state: RunState) -> None:
         if state.get("staged"):
             self._results.delete(state["request"].session_id, state["reference"])
+
+
+def _joins(state: RunState, planned) -> dict:
+    model = state["relationships"]
+    return {"relationship_ids": planned.relationship_ids,
+            "relationship_model_version": model.version if model else None}
 
 
 def _title(request: TransitionRequest) -> str:
