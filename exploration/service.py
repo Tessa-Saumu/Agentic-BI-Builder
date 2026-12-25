@@ -1,6 +1,7 @@
 """Application operations over persisted explorations; no web framework here."""
 from __future__ import annotations
 
+import logging
 import uuid
 from pathlib import Path
 from typing import Callable
@@ -21,6 +22,7 @@ from exploration.visualization import from_ref
 
 Handler = Callable[[JobRequest], dict]
 INTERRUPTED = "Interrupted by an application restart."
+log = logging.getLogger(__name__)
 
 
 def _unavailable(name: str) -> Handler:
@@ -50,9 +52,13 @@ class ExplorationService:
         """Fail runs left active by a previous process and drop its staged results."""
         failed = 0
         for session_id in self._repository.list_sessions():
-            failed += self._repository.fail_interrupted(session_id, INTERRUPTED)
-            analyses = self._repository.get_session(session_id).analyses
-            self._results.prune(session_id, {a.result.result_id for a in analyses})
+            try:
+                failed += self._repository.fail_interrupted(session_id, INTERRUPTED)
+                analyses = self._repository.get_session(session_id).analyses
+                self._results.prune(session_id, {a.result.result_id for a in analyses})
+            except Exception as exc:  # one unreadable session must not stop the others
+                log.warning("could not recover session %s: %s", session_id,
+                            type(exc).__name__)
         return failed
 
     def upload(self, filename: str, content: bytes, more=()) -> JobStatus:
@@ -115,7 +121,7 @@ class ExplorationService:
         fields = analysis.model_dump(mode="json", include={
             "question", "metrics", "filters", "dimensions", "sorts", "comparison", "query",
             "tool_runs"})
-        tables = [t.name for t in session.dataset.tables]
+        tables = _tables_read(analysis, session.dataset)
         return AnalysisView(
             node=_node(session, analysis),
             spec=from_ref(analysis.visualization).model_dump(mode="json"),
@@ -162,12 +168,39 @@ class ExplorationService:
         for analysis_id in (request.parent_analysis_id, *extra_ids):
             self._repository.get_analysis(session_id, analysis_id)
         # A retry returns its job even after the session moved on.
-        if not self._jobs.exists(session_id, request.request_id) \
-                and request.expected_revision != revision:
+        if request.expected_revision != revision \
+                and not self._jobs.exists(session_id, request.request_id) \
+                and not (kind == "transition" and self._ran(session_id, request.request_id)):
             raise StaleRevision(f"session is at revision {revision}")
         # Export is frozen here, at submission, not when a worker picks it up.
         work = handler(request) if kind == "export" else lambda: handler(request)
         return self._jobs.submit(session_id, request.request_id, (kind, request), work)
+
+    def _ran(self, session_id: str, request_id: str) -> bool:
+        """Whether an earlier process recorded this follow-up."""
+        try:
+            self._repository.get_run(session_id, request_id)
+        except NotFound:
+            return False
+        return True
+
+
+def _tables_read(analysis, dataset) -> list[str]:
+    """The tables the analysis's query touched, in dataset order."""
+    filters = analysis.filters
+    if analysis.comparison:
+        filters += analysis.comparison.left.filters + analysis.comparison.right.filters
+    fields = [d.field for d in analysis.dimensions] + [f.field for f in filters]
+    for metric in analysis.metrics:
+        for part in ((metric.numerator, metric.denominator)
+                     if metric.kind == "ratio" else (metric,)):
+            operand = part.expression
+            fields += ([operand.field] if operand.kind == "column"
+                       else [operand.left, operand.right])
+    used = {f.table for f in fields}
+    for relationship in analysis.relationship_ids:  # "table.column->table.column"
+        used.update(end.partition(".")[0] for end in relationship.split("->"))
+    return [t.name for t in dataset.tables if t.name in used]
 
 
 def _node(session, analysis) -> Node:

@@ -84,3 +84,5 @@
 | 2026-12-22 | #38 | Online Retail journey uses the first 20,000 rows | Keeps the tests fast and deterministic |
 | 2026-12-22 | #39 | Docs use `.exploration-data` as the data directory and git ignores it | Keeps sessions and uploads out of commits |
 | 2026-12-22 | #39 | Release notes stay a draft with an unticked gate; no tag | Desktop, live provider and merge gates are open |
+| 2026-12-25 | #19 | Dates are stored as `YYYY-MM-DD`, with ` HH:MM:SS` only when not midnight; the retained source file is untouched | Mixed `T` and space separators sorted and grouped as different text |
+| 2026-12-25 | #26 | A follow-up completes even if the user selects another analysis while it runs; the selection is kept | The parent is explicit in the request, so adding the child is safe |

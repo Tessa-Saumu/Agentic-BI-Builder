@@ -3,6 +3,7 @@ param([Parameter(Mandatory)][string]$Definition)
 # Parse a TMDL folder with the library installed with Power BI Desktop. Read-only.
 $ErrorActionPreference = 'Stop'
 $bin = (Get-AppxPackage *MicrosoftPowerBIDesktop*).InstallLocation + '\bin'
+if (-not (Test-Path "$bin\Microsoft.PowerBI.Tabular.dll")) { "Power BI Desktop library not found"; exit 2 }
 [AppDomain]::CurrentDomain.add_AssemblyResolve({
     param($s, $e)
     $name = (New-Object System.Reflection.AssemblyName($e.Name)).Name

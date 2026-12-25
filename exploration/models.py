@@ -6,6 +6,7 @@ current selection are separate metadata, so they cannot change calculations.
 from __future__ import annotations
 
 import json
+import re
 from datetime import date, datetime, timezone
 from typing import Annotated, Literal, Union
 
@@ -169,6 +170,9 @@ class Filter(Frozen):
 
 def _matches(value: object, kind: str) -> bool:
     if kind == "datetime":
+        # SQLite reads other ISO forms, such as 20260301, as null or a day number.
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}([ T].*)?", str(value)):
+            return False
         try:
             date.fromisoformat(str(value)[:10])
         except ValueError:
@@ -202,7 +206,7 @@ class NoMode(Frozen):
 
 class Trend(Frozen):
     kind: Literal["trend"] = "trend"
-    flat_tolerance: float = Field(default=0.0, ge=0)
+    flat_tolerance: float = Field(default=1e-9, ge=0)
 
 
 class Anomaly(Frozen):
@@ -221,6 +225,7 @@ class Comparison(Frozen):
     basis: Literal["segment", "period", "baseline"] = "segment"
     left: Cohort
     right: Cohort
+    restore: tuple[Filter, ...] = ()  # shared filters the cohorts replaced
 
     @model_validator(mode="after")
     def _distinct(self):

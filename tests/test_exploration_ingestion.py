@@ -1,6 +1,7 @@
 """CSV ingestion: validation, typing, isolation, restart and cleanup."""
 import pytest
 
+from exploration.csv_reader import convert_column
 from exploration.errors import (Conflict, IngestionError, NotFound, SourceChanged,
                                 SourceMissing)
 from exploration.ingestion import IngestionService
@@ -25,10 +26,10 @@ def test_types_nulls_and_text_are_preserved(tmp_path):
         "id": "integer", "name": "string", "amount": "float", "when": "datetime",
         "flag": "boolean"}
     assert loaded.data.page("data", 0, 10) == [
-        (1, "NA", 1.5, "2026-01-02", 1), (2, " pad ", None, "2026-02-03 10:30", 0)]
+        (1, "NA", 1.5, "2026-01-02", 1), (2, " pad ", None, "2026-02-03 10:30:00", 0)]
     amount, when = loaded.profile.columns["amount"], loaded.profile.columns["when"]
     assert (amount.null_count, amount.min_value) == (1, 1.5)
-    assert (when.min_value, when.max_value) == ("2026-01-02", "2026-02-03 10:30")
+    assert (when.min_value, when.max_value) == ("2026-01-02", "2026-02-03 10:30:00")
     assert loaded.original_name == "my sales.csv" and loaded.source_path.read_bytes() == CSV
     assert repo.get_session("s1").dataset == loaded.dataset
 
@@ -131,3 +132,15 @@ def test_changed_or_missing_source_is_reported(tmp_path):
         service(tmp_path)[0].load("s1")
     with pytest.raises(NotFound):
         service(tmp_path)[0].load("unknown")
+
+
+def test_dates_written_differently_sort_and_group_as_time():
+    kind, values = convert_column([
+        "2026-01-01T09:00", "2026-01-01 23:00", "2026-01-01 09:00:00",
+        "2026-01-02 00:00", "2026-01-02", "2026-01-01T09:00:00.500", ""])
+    assert kind == "datetime"
+    assert values == [
+        "2026-01-01 09:00:00", "2026-01-01 23:00:00", "2026-01-01 09:00:00",
+        "2026-01-02", "2026-01-02", "2026-01-01 09:00:00.500000", None]
+    present = [v for v in values if v]
+    assert max(present) == "2026-01-02" and min(present) == "2026-01-01 09:00:00"

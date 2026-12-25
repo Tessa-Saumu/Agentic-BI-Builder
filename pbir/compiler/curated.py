@@ -41,7 +41,7 @@ def quote_name(name: str) -> str:
 
 
 def _m(value: str) -> str:
-    return value.replace('"', '""')
+    return value.replace("#(", "#(#)(").replace('"', '""')  # "#(" starts an M escape
 
 
 def project_name(title: str) -> str:
@@ -63,6 +63,8 @@ def validate(model: ExportModel) -> None:
     if len(tables) != len(model.tables) or not model.visuals:
         raise InvalidExport("tables must be unique and at least one visual is required")
     for table in model.tables:
+        if len({c.casefold() for c, _ in table.columns}) != len(table.columns):
+            raise InvalidExport(f"table {table.name}: duplicate column names")
         bad = [c for c, kind in table.columns if kind not in _TYPES]
         if bad or (table.rows is not None
                    and any(len(r) != len(table.columns) for r in table.rows)):

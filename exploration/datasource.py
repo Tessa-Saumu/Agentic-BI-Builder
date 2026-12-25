@@ -86,5 +86,6 @@ class DataSource:
         """Rows of a table in file order; `limit` is capped."""
         if offset < 0 or limit < 0:
             raise ValueError("offset and limit must not be negative")
-        return self.query(f"SELECT * FROM {quote(table)} ORDER BY rowid LIMIT ? OFFSET ?",
+        # A plain scan is in file order; "ORDER BY rowid" would read a column of that name.
+        return self.query(f"SELECT * FROM {quote(table)} LIMIT ? OFFSET ?",
                           (min(limit, self._max_page_rows), offset))[1]

@@ -59,7 +59,13 @@ function open(id) {
   const owner = sessionId;
   change(async () => {
     if (id !== chosen || owner !== sessionId) return;
-    session = await post(`${base()}/select`, { analysis_id: id, expected_revision: session.revision });
+    const select = () => post(`${base()}/select`,
+      { analysis_id: id, expected_revision: session.revision });
+    // A follow-up may have finished meanwhile: refresh the revision and try once more.
+    session = await select().catch(async () => {
+      session = await get(base());
+      return select();
+    });
     drawTree();
   });
 }
@@ -130,6 +136,7 @@ $("ask").addEventListener("submit", (event) => {
 // A retry is a new request (new id) for the same message and parent.
 async function send(item, message, parent) {
   const owner = sessionId;
+  const viewing = chosen;
   const button = $("ask").querySelector("button");
   const started = Date.now();
   const tick = () => {
@@ -163,7 +170,7 @@ async function send(item, message, parent) {
     if (owner !== sessionId) return;
     session = await get(base());
     // Show the new child unless the user has since selected something else.
-    if (session.current_analysis_id === outcome.analysis_id) {
+    if (chosen === viewing && session.current_analysis_id === outcome.analysis_id) {
       chosen = outcome.analysis_id;
       drawTree();
       await show(chosen);

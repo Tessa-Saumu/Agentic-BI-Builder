@@ -38,15 +38,15 @@ The v1 adapter translates KPI SQL to DAX, records per-KPI translation errors on 
 - `Analysis` is a frozen, completed snapshot. Runs that fail or need clarification are `StateTransition` records, not analyses.
 - `AnalysisMeta` (title, saved) and `ExplorationSession.current_analysis_id` are metadata and never change a calculation.
 - `ExplorationSession` validates lineage, dataset version and field types, and owns those errors.
-- `Comparison` cohort filters are added to the shared `Analysis.filters`, which apply to both sides.
+- `Comparison` cohort filters apply with the shared `Analysis.filters`; on a compared field they replace the shared filter, and `restore` keeps it for when the comparison is removed.
 
 ## Exploration storage
 
 `exploration/repository.py` defines the `ExplorationRepository` protocol and a SQLite implementation.
 
 - Schema versions use `PRAGMA user_version`. Older databases are migrated on open; newer ones are refused.
-- Adding a child inserts the node, selects it, bumps the session revision and completes the run in one transaction. Branching is adding a child to any earlier node.
-- `request_id` is unique per session. A retry returns the existing child. A stale `expected_revision` raises `StaleRevision`.
+- Adding a child inserts the node, selects it, bumps the session revision and completes the run in one transaction. If the user selected another analysis while the run was working, the child is still added and their selection is kept. Branching is adding a child to any earlier node.
+- `request_id` is unique per session. A retry returns the existing child. A stale `expected_revision` raises `StaleRevision` when a run is submitted; a run already accepted completes.
 - Analysis payloads are immutable (enforced by a trigger). Titles and saved flags are separate columns.
 - Result references live in the analysis payload for the lifetime of the database. `check_source` raises `SourceMissing` or `SourceChanged` instead of reusing results for other data.
 - `list_sessions` is for the local application and must not be exposed to a session. There is no authentication.
@@ -153,7 +153,7 @@ flowchart LR
 
 ## Persistence and transaction boundaries
 
-The run is recorded before any work. Result rows are stored first; the commit step adds the child, selects it, bumps the revision and closes the run in one SQLite transaction. An error discards staged results and records the failure, so the history never points at a partial analysis. Upload, job and export state are separate: jobs live in memory, while runs are persisted.
+The run is recorded before any work. Result rows are stored first; the commit step adds the child, selects it unless the user has moved on, bumps the revision and closes the run in one SQLite transaction. An error discards staged results and records the failure, so the history never points at a partial analysis. Upload, job and export state are separate: jobs live in memory, while runs are persisted.
 
 ## Tool contracts
 
@@ -165,7 +165,7 @@ The run is recorded before any work. Result rows are stored first; the commit st
 - Filter comparisons never match nulls; use `is_null`. No matching rows gives no result row, not zeros.
 - Date buckets are day, month, quarter and year. There is no week bucket.
 - Trend reports null values and missing periods; treating them as zero must be requested (`missing_policy`).
-- A comparison aligns both sides on the same keys, optionally shifted by the prior year or prior period. The absolute delta is left minus right. The relative delta is defined only for a positive baseline; missing, null, zero and negative baselines have their own status.
+- A comparison aligns both sides on the same keys. The tool can also shift by the prior year or prior period; follow-up requests do not expose that yet. The absolute delta is left minus right. The relative delta is defined only for a positive baseline; missing, null, zero and negative baselines have their own status.
 
 ## Relationship constraints
 

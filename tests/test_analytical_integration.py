@@ -113,3 +113,28 @@ def test_unordered_dimension_is_unsupported_and_parent_stays_usable(app):
     assert refused["status"] == "unsupported" and "ordered dimension" in refused["message"]
     assert len(app.view().analyses) == count
     assert child(app, parent, "as a table").parent_id == parent
+
+
+def test_filter_on_the_compared_field_is_not_silently_ignored(app):
+    _, result = compared(app)
+    outcome = app.ask(result.analysis_id, "only the UK").result
+    assert outcome["status"] == "clarification" and "comparison" in outcome["message"]
+
+
+def test_comparison_grouped_by_a_status_column_keeps_both_columns(tmp_path, monkeypatch):
+    header, *lines = sales().decode().splitlines()
+    text = "\n".join([header + ",status", *(line + ",open" for line in lines)]) + "\n"
+    monkeypatch.setattr("tests.test_exploration_graph.SALES", text.encode())
+    app = App(tmp_path)
+
+    def group_by_status(system_prompt, user_content):
+        from exploration.test_interpreter import _operation
+        from exploration.intent import Intent
+        return Intent(outcome="operations", message=None, operations=[
+            _operation("set_dimensions", dimensions=[{"field": "data.status", "bucket": "none"}]),
+            _operation("set_comparison", field="data.country", values=["Germany"])])
+
+    app.service._transition._caller = group_by_status
+    result = child(app, app.root_id, "compare by status")
+    names = [c.name for c in result.result.columns]
+    assert names[0] == "status" and names[-1] == "comparison_status"

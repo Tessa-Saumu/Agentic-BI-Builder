@@ -123,6 +123,10 @@ class ExplorationGraph:
         plan = state["plan"]
         if plan.mode.kind != "none" or plan.comparison:  # key order, complete data
             return {"plan": replace(state["plan"], sorts=(), limit=None)}
+        if plan.chart == "line" and any(  # a line runs along its x axis
+                isinstance(s.by, str) or (s.by == plan.dimensions[0].field
+                                          and s.direction == "desc") for s in plan.sorts):
+            return {"plan": replace(plan, sorts=())}
         return {}
 
     def _execute(self, state: RunState) -> dict:

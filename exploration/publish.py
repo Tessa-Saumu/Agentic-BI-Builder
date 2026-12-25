@@ -45,7 +45,7 @@ class ProjectPublisher:
 
         def read_table(table: str):
             booleans = [i for i, (_, kind) in enumerate(schema[table]) if kind == "boolean"]
-            for row in select(f"SELECT * FROM {quote(table)} ORDER BY rowid"):
+            for row in select(f"SELECT * FROM {quote(table)}"):  # a scan is in file order
                 row = list(row)
                 for i in booleans:
                     row[i] = None if row[i] is None else str(bool(row[i]))
