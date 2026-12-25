@@ -85,18 +85,22 @@ def test_duplicate_submission_returns_the_same_child(app):
     assert len(app.view().analyses) == count
 
 
-def test_stale_completion_leaves_no_child_or_file(app):
+def test_browsing_during_a_follow_up_keeps_the_child_and_the_selection(app):
+    elsewhere = next(a.analysis_id for a in app.view().analyses if a.analysis_id != app.root_id)
     request = app.request(app.root_id, "UK")
 
     def moves_on(system, content):
-        app.service.select(app.sid, app.root_id, app.view().revision)
+        app.service.select(app.sid, elsewhere, app.view().revision)
         return keyword_caller(system, content)
 
-    count, files = len(app.view().analyses), app.files()
-    with pytest.raises(Exception, match="revision"):
-        app.graph(caller=moves_on)(request)
-    assert (len(app.view().analyses), app.files()) == (count, files)
-    assert app.repository.get_run(app.sid, request.request_id).status == "failed"
+    count = len(app.view().analyses)
+    outcome = app.graph(caller=moves_on)(request)
+    view = app.view()
+    assert outcome["status"] == "succeeded" and len(view.analyses) == count + 1
+    assert view.current_analysis_id == elsewhere
+    child = next(a for a in view.analyses if a.analysis_id == outcome["analysis_id"])
+    assert child.parent_id == app.root_id
+    assert app.repository.get_run(app.sid, request.request_id).status == "succeeded"
 
 
 def test_failure_before_persistence_leaves_no_child_or_file(app, monkeypatch):

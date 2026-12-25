@@ -7,6 +7,7 @@ referenced by any analysis.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import shutil
@@ -86,9 +87,8 @@ class IngestionService:
                                    else (self._stage(staging, filename, content), None))
                 os.replace(staging, final)
                 self._repository.create_session(
-                    session_id, manifest.dataset, final / (SOURCES if more else SOURCE))
-                if model:
-                    self._repository.add_relationship_model(session_id, model)
+                    session_id, manifest.dataset, final / (SOURCES if more else SOURCE),
+                    model)
             except BaseException:
                 shutil.rmtree(staging, ignore_errors=True)
                 shutil.rmtree(final, ignore_errors=True)
@@ -204,6 +204,8 @@ def _table_name(filename: str) -> str:
     name = re.sub(r"[^a-z0-9_]+", "_", filename[:-4].lower()).strip("_")
     if not name or name.startswith("sqlite_"):
         raise IngestionError(f"cannot make a table name from {filename!r}")
+    if len(name) > 60:  # keeps paths and export file names short and distinct
+        name = f"{name[:51]}_{hashlib.sha256(name.encode()).hexdigest()[:8]}"
     return name
 
 

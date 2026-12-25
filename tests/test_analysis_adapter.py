@@ -103,6 +103,18 @@ def test_case_variants_and_blank_results_fall_back_to_a_snapshot():
     assert mapped((a, [["UK", None]])).visuals[0].route == "snapshot"
 
 
+def test_date_filters_and_multiline_values_use_a_snapshot():
+    for extra in (Filter(field=ref("country"), op="ne", value="1 High St\nLondon"),):
+        a, rows = analysis(filters=(extra,))
+        assert mapped((a, rows)).visuals[0].route == "snapshot"
+
+
+def test_keys_that_differ_only_by_case_are_shown_as_a_table():
+    a, rows = analysis()
+    out = mapped((a, [["uk", 1.0], ["UK", 2.0]]), data=[*DATA, ("D", "uk", 1)])
+    assert out.visuals[0].chart == "table"
+
+
 @pytest.mark.parametrize("tool", ["trend", "anomaly", "comparison"])
 def test_tool_outputs_are_labelled_snapshots_with_provenance(tool):
     run = ToolRun(tool=tool, method=f"{tool}_method", version="1", parameters_json='{"k": 1}',

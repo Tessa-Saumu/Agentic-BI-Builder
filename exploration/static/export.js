@@ -9,6 +9,7 @@ let report = "My report";
 let exporting = false;      // the panel is redrawn while an export runs
 let outcome = null;         // the last export result or failure
 let downloadable = false;   // a failed export keeps the previous download
+let repaint = () => {};     // redraws the panel of the session now on screen
 
 export function saved(container, context) {
   const { sessionId, session } = context;
@@ -23,6 +24,7 @@ export function saved(container, context) {
   order = [...order.filter((id) => nodes.has(id)), ...[...nodes.keys()].filter((id) => !order.includes(id))];
   for (const id of picked) if (!nodes.has(id)) picked.delete(id);
   const redraw = () => saved(container, context);
+  repaint = redraw;
   const move = (index, step) => {
     [order[index], order[index + step]] = [order[index + step], order[index]];
     redraw();
@@ -64,18 +66,24 @@ export function saved(container, context) {
       outcome = { message: "Exporting..." };
       redraw();
       const ids = order.filter((id) => picked.has(id));
+      let finishedOutcome;
+      let succeeded = false;
       try {
         const job = await finished(await post(`/api/sessions/${sessionId}/exports`, {
           session_id: sessionId, parent_analysis_id: ids[0], analysis_ids: ids, report_title: report,
           request_id: crypto.randomUUID(), expected_revision: context.revision() }));
         if (job.status === "failed") throw new Error(job.error.message);
-        outcome = job.result;
-        if (outcome.spec_id) downloadable = true;
+        finishedOutcome = job.result;
+        succeeded = Boolean(job.result.spec_id);
       } catch (error) {
-        outcome = { message: `Export failed: ${error.message} Use Export selected to retry.` };
+        finishedOutcome = { message: `Export failed: ${error.message} Use Export selected to retry.` };
       }
       exporting = false;
-      if (owner === sessionId) redraw();
+      // Another dataset may have been uploaded meanwhile.
+      if (owner !== sessionId) return repaint(); // re-enables its Export button
+      outcome = finishedOutcome;
+      if (succeeded) downloadable = true;
+      redraw();
     } }, el("label", { for: "report-title" }, "Report title"), title, submit),
     result(sessionId, nodes));
 }

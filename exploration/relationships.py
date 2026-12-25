@@ -53,7 +53,8 @@ def detect(tables: Tables) -> RelationshipModel:
             for key, (key_kind, key_values) in keys.items():
                 if kind != key_kind or kind not in KEY_TYPES or not present:
                     continue
-                overlap = len(set(present) & set(key_values)) / len(set(present))
+                distinct, targets = set(present), set(key_values)
+                overlap = len(distinct & targets) / len(distinct)
                 if overlap < MIN_OVERLAP:
                     continue
                 source, target = f"{child}.{name}", f"{parent}.{key}"
@@ -61,7 +62,7 @@ def detect(tables: Tables) -> RelationshipModel:
                     _explain(problems, tables, child, name, parent, key)
                     continue
                 match = name.lower() in (key.lower(), f"{_singular(parent)}_{key}".lower())
-                orphans = sum(v not in set(key_values) for v in present)
+                orphans = sum(v not in targets for v in present)
                 nulls = len(values) - len(present)
                 found.append(Relationship(
                     id=f"{source}->{target}", from_field=FieldRef(table=child, column=name),

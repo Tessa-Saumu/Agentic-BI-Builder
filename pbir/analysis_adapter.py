@@ -160,6 +160,15 @@ def _live(analysis: Analysis, rows: list[list], joins: Sequence[Relationship], s
         reached.add(join.to_field.table)
     if fact is None or any(f.table not in reached for f in _fields(analysis)):
         return False
+    for item in analysis.filters:
+        if item.op in ("is_null", "not_null"):
+            continue
+        # DAX cannot compare a date with text, and a measure is written on one line.
+        if dict(schema[item.field.table])[item.field.column] == "datetime":
+            return False
+        values = item.value if isinstance(item.value, tuple) else (item.value,)
+        if any(isinstance(v, str) and ("\n" in v or "\r" in v) for v in values):
+            return False
     if any(value is None for row in rows for value in row):
         return False  # Power BI hides blank groups that the result shows
     types = {c.name: c.type for c in analysis.result.columns}
@@ -279,14 +288,30 @@ def _map_live(model, analysis, title, chart, schema, names, joins) -> None:
 
 # --- snapshot -------------------------------------------------------------
 
+def _column(name: str, used: set[str]) -> str:
+    """One line, and unique the way Power BI compares names (ignoring case)."""
+    base = " ".join(name.splitlines())
+    candidate, number = base, 2
+    while candidate.casefold() in used:
+        candidate, number = f"{base} ({number})", number + 1
+    used.add(candidate.casefold())
+    return candidate
+
+
+def _folded(value):
+    return value.rstrip().casefold() if isinstance(value, str) else value
+
 def _map_snapshot(model, spec, analysis, title, chart, rows, names) -> None:
     key = stable_id(analysis.analysis_id)
     name = f"snapshot_{key}"
     # Bucketed and date values are stored as their ISO text.
-    columns = [(c.name, "string" if c.type == "datetime" else c.type)
+    used: set[str] = set()
+    renamed = {c.name: _column(c.name, used) for c in analysis.result.columns}
+    order = _column(ORDER, used)
+    columns = [(renamed[c.name], "string" if c.type == "datetime" else c.type)
                for c in analysis.result.columns]
     table = MappedTable(
-        name, "snapshot", [*columns, (ORDER, "integer")],
+        name, "snapshot", [*columns, (order, "integer")],
         rows=[[*row, i] for i, row in enumerate(rows)],
         annotations={"route": "snapshot", "analysis_id": analysis.analysis_id,
                      "source_fingerprint": spec.source_fingerprint,
@@ -302,12 +327,16 @@ def _map_snapshot(model, spec, analysis, title, chart, rows, names) -> None:
     model.tables.append(table)
     at = [c for c, _ in columns]
     kind = chart.type
-    keys = [b.column for b in (*chart.dimensions, *((chart.series,) if chart.series else ()))]
-    if len({tuple(r[at.index(k)] for k in keys) for r in rows}) != len(rows):
+    keys = [renamed[b.column]
+            for b in (*chart.dimensions, *((chart.series,) if chart.series else ()))]
+    # Power BI ignores case and trailing spaces when it groups text.
+    if len({tuple(_folded(r[at.index(k)]) for k in keys) for r in rows}) != len(rows):
         kind = "table"  # not one row per key: never let a chart aggregate
+    if chart.series and len(chart.measures) > 1:
+        kind = "table"  # a Power BI chart takes a legend or several measures, not both
     measures, shown = {}, ()
     if kind == "table":
-        shown = tuple(at) + (ORDER,)
+        shown = tuple(at) + (order,)
     else:
         own = {c.casefold() for c in at} | names
         for binding in chart.measures:
@@ -315,14 +344,16 @@ def _map_snapshot(model, spec, analysis, title, chart, rows, names) -> None:
             names.add(label.casefold())
             measures[binding.column] = label
             table.measures.append(MappedMeasure(
-                label, f"SELECTEDVALUE({_ref(name, binding.column)})"))
+                label, f"SELECTEDVALUE({_ref(name, renamed[binding.column])})"))
     heading = f"{title} (snapshot)"
     model.visuals.append(MappedVisual(
         visual_id=f"v_{key}", analysis_id=analysis.analysis_id, title=heading, chart=kind,
         table=name, route="snapshot",
-        category=chart.dimensions[0].column if kind in ("line", "bar") else None,
-        series=chart.series.column if chart.series and kind != "table" else None,
-        measures=tuple(measures.values()), columns=shown, sort=_sorts(chart, measures)))
+        category=renamed[chart.dimensions[0].column] if kind in ("line", "bar") else None,
+        series=renamed[chart.series.column] if chart.series and kind != "table" else None,
+        measures=tuple(measures.values()), columns=shown,
+        sort=tuple((n if is_measure else renamed[n], is_measure, direction)
+                   for n, is_measure, direction in _sorts(chart, measures))))
     _map_details(model, analysis, heading, chart, key, table.annotations)
 
 

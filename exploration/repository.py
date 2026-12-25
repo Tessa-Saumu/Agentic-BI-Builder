@@ -28,7 +28,8 @@ class ExplorationRepository(Protocol):
     """Storage of sessions. Every record is addressed through its session id."""
 
     def create_session(self, session_id: str, dataset: DatasetState,
-                       source_path: str | Path | None = None) -> ExplorationSession: ...
+                       source_path: str | Path | None = None,
+                       model: RelationshipModel | None = None) -> ExplorationSession: ...
     def get_session(self, session_id: str) -> ExplorationSession: ...
     def list_sessions(self) -> tuple[str, ...]: ...
     def check_source(self, session_id: str) -> None: ...
@@ -58,7 +59,7 @@ class SqliteExplorationRepository:
 
     # --- sessions ---
 
-    def create_session(self, session_id, dataset, source_path=None):
+    def create_session(self, session_id, dataset, source_path=None, model=None):
         session = ExplorationSession(session_id=session_id, dataset=dataset)
         source = None if source_path is None else str(source_path)
         with self._db.transaction(write=True) as conn:
@@ -67,6 +68,9 @@ class SqliteExplorationRepository:
                              "VALUES (?, ?, ?)", (session_id, dataset.model_dump_json(), source))
             except sqlite3.IntegrityError as exc:
                 raise Conflict(f"session {session_id!r} already exists") from exc
+            if model is not None:  # stored together with the session, or neither
+                conn.execute("INSERT INTO relationship_models VALUES (?, ?, ?)",
+                             (session_id, model.version, model.model_dump_json()))
         return session
 
     def get_session(self, session_id):
@@ -130,9 +134,13 @@ class SqliteExplorationRepository:
             return _analysis(conn, session_id, analysis_id)
 
     def add_analysis(self, session_id, analysis, title, *, request_id, expected_revision):
-        """Insert a root or child, select it and complete its run, atomically.
+        """Insert a root or child and complete its run, atomically.
 
-        A repeated `request_id` returns the analysis it already created.
+        The new analysis is selected only if the session is still at
+        `expected_revision`. A run begun with `begin_run` was accepted then, so it
+        completes even if the user has selected something else since; without
+        one, a stale revision is refused. A repeated `request_id` returns the
+        analysis it already created.
         """
         meta = AnalysisMeta(title=title)
         with self._db.transaction(write=True) as conn:
@@ -145,7 +153,8 @@ class SqliteExplorationRepository:
                     return _analysis(conn, session_id, run.analysis_id)
                 if run.status not in ACTIVE:
                     raise Conflict(f"request {request_id!r} already ended as {run.status}")
-            _check_revision(session, expected_revision)
+            if run is None:
+                _check_revision(session, expected_revision)
             _check_child(conn, session, analysis)
             try:
                 conn.execute(
@@ -160,7 +169,10 @@ class SqliteExplorationRepository:
                 parent_id=analysis.parent_id, expected_revision=expected_revision)
             _save_run(conn, _advance(run, status="succeeded",
                                      analysis_id=analysis.analysis_id))
-            _set_current(conn, session_id, analysis.analysis_id)
+            if session["revision"] == expected_revision:
+                _set_current(conn, session_id, analysis.analysis_id)
+            else:  # the user moved on; leave their selection alone
+                _set_current(conn, session_id, session["current_analysis_id"])
         return analysis
 
     def select(self, session_id, analysis_id, *, expected_revision):

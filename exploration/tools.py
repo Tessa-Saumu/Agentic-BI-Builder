@@ -5,7 +5,8 @@ import json
 from typing import Sequence
 
 from analysis_tools import anomaly, comparison, trend
-from exploration.models import ORDERED, ExecutedQuery, ResultColumn, ToolRun
+from exploration.models import (NUMERIC, ORDERED, ColumnOperand, ExecutedQuery,
+                                ResultColumn, ToolRun)
 from exploration.planner import Plan, plan_query
 from exploration.visualization import Annotation, Statistic, dimension_column
 
@@ -14,8 +15,13 @@ DIFFERENCES = ("absolute_change", "relative_change", "status")
 
 def unsupported_reason(plan, dataset) -> str | None:
     """Why the requested tools cannot run on this plan, or None."""
-    if plan.comparison is not None and len(plan.metrics) != 1:
-        return "A comparison needs exactly one metric."
+    if plan.comparison is not None:
+        if len(plan.metrics) != 1:
+            return "A comparison needs exactly one metric."
+        metric = plan.metrics[0]
+        if (metric.kind in ("min", "max") and isinstance(metric.expression, ColumnOperand)
+                and dataset.column_type(metric.expression.field) not in NUMERIC):
+            return "A comparison needs a numeric metric."
     if plan.mode.kind == "none":
         return None
     if len(plan.dimensions) == 1:
@@ -49,11 +55,14 @@ def run_comparison(plan, dataset, execute, relationships=None):
         basis=plan.comparison.basis, grain=plan.dimensions, left=sides[0], right=sides[1]))
     names = tuple(f"{metric.id}__{c.label}" for c in cohorts)
     value_type = planned.columns[-1].type
+    # A grouped column may already be called e.g. "status".
+    grouped = {c.name.casefold() for c in planned.columns[:-1]}
+    differences = [f"comparison_{d}" if d in grouped else d for d in DIFFERENCES]
     columns = (*planned.columns[:-1],
                *(ResultColumn(name=n, type=value_type) for n in names),
-               ResultColumn(name=DIFFERENCES[0], type=value_type),
-               ResultColumn(name=DIFFERENCES[1], type="float"),
-               ResultColumn(name=DIFFERENCES[2], type="string"))
+               ResultColumn(name=differences[0], type=value_type),
+               ResultColumn(name=differences[1], type="float"),
+               ResultColumn(name=differences[2], type="string"))
     rows = tuple((*r.key, r.left, r.right, r.absolute_delta, r.relative_delta, r.status)
                  for r in outcome.rows)
     one_sided = sum(r.left_missing or r.right_missing for r in outcome.rows)
@@ -80,7 +89,12 @@ def run_mode(plan, columns: Sequence[ResultColumn], rows, query: ExecutedQuery):
     points = [(label, row[x_at], row[at]) for label, at in series
               for row in rows if row[x_at] is not None]
     analyse = _trend if plan.mode.kind == "trend" else _anomaly
-    return analyse(plan, metric, x_name, points, query)
+    run, annotations, statistics = analyse(plan, metric, x_name, points, query)
+    undated = sum(row[x_at] is None for row in rows)
+    if undated:
+        warning = f"{undated} row(s) with no {x_name} are left out of the {plan.mode.kind}."
+        run = run.model_copy(update={"warnings": (*run.warnings, warning)})
+    return run, annotations, statistics
 
 
 def _trend(plan, metric, x_name, points, query):

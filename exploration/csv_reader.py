@@ -3,7 +3,8 @@
 Only an empty field is null, so text such as "NA" or "null" survives. A column
 gets a non-string type only if every non-null value converts without loss;
 mixed columns stay strings. Values are never trimmed. Dates must be ISO
-(YYYY-MM-DD, optionally with a time and no zone) and are kept as written.
+(YYYY-MM-DD, optionally with a time and no zone) and are stored in one form, so
+that text order is time order and one moment is one value.
 """
 from __future__ import annotations
 
@@ -51,7 +52,7 @@ def read_csv(path: Path, limits: Limits) -> tuple[list[str], list[list[str]]]:
 
 
 def _header(row: list[str] | None, limits: Limits) -> list[str]:
-    names = [name.strip() for name in row or []]
+    names = [re.sub(r"[\r\n\t]+", " ", name).strip() for name in row or []]
     if not names:
         raise IngestionError("file is empty; it needs a header row")
     if len(names) > limits.max_columns:
@@ -67,7 +68,8 @@ def _header(row: list[str] | None, limits: Limits) -> list[str]:
 
 
 def _is_integer(text: str) -> bool:
-    return bool(_INTEGER.fullmatch(text)) and -(2**63) <= int(text) < 2**63
+    return (bool(_INTEGER.fullmatch(text)) and len(text) <= 20  # int() caps its input
+            and -(2**63) <= int(text) < 2**63)
 
 
 def _is_float(text: str) -> bool:
@@ -87,11 +89,19 @@ def _is_datetime(text: str) -> bool:
     return True
 
 
+def _moment(text: str) -> str:
+    """'YYYY-MM-DD', with ' HH:MM:SS[.ffffff]' only when it is not midnight."""
+    moment = datetime.fromisoformat(text)
+    if moment == datetime.combine(moment.date(), datetime.min.time()):
+        return moment.date().isoformat()
+    return moment.isoformat(sep=" ")
+
+
 _TYPES = (
     ("integer", _is_integer, int),
     ("float", _is_float, float),
     ("boolean", lambda t: t.lower() in ("true", "false"), lambda t: t.lower() == "true"),
-    ("datetime", _is_datetime, str),
+    ("datetime", _is_datetime, _moment),
 )
 
 

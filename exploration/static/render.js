@@ -46,9 +46,10 @@ function insights(view) {
 
 function table(spec, rows, at) {
   const differences = ["absolute_change", "relative_change", "status"]
+    .flatMap((c) => [c, `comparison_${c}`])
     .filter((c) => at(c) >= 0 && !spec.measures.some((m) => m.column === c)
       && !spec.dimensions.some((d) => d.column === c))
-    .map((column) => ({ column, label: column.replace("_", " ") }));
+    .map((column) => ({ column, label: column.replace(/^comparison_/, "").replace("_", " ") }));
   const bound = [...spec.dimensions, ...(spec.series ? [spec.series] : []), ...spec.measures,
     ...differences];
   return el("div", { class: "scroll", tabindex: "0" }, el("table", {},
@@ -60,8 +61,12 @@ function table(spec, rows, at) {
 // Turns one column per cohort into one series column, so the cohorts share axes.
 function wide(spec, rows, at, cohorts) {
   const x = spec.dimensions[0].column;
-  const long = rows.flatMap((r) => cohorts.map((m) =>
-    [r[at(x)], m.column.split("__")[1], r[at(m.column)]]));
+  // A second grouping stays its own series next to the cohort.
+  const second = spec.series ? at(spec.series.column) : -1;
+  const long = rows.flatMap((r) => cohorts.map((m) => {
+    const cohort = m.column.slice(m.column.indexOf("__") + 2);
+    return [r[at(x)], second < 0 ? cohort : `${text(r[second])} / ${cohort}`, r[at(m.column)]];
+  }));
   const columns = [x, "cohort", "value"];
   return [{ ...spec, series: { column: "cohort" } }, long, (c) => columns.indexOf(c),
     { column: "value", label: cohorts.map((m) => m.label).join(" vs ") }];
@@ -70,9 +75,11 @@ function wide(spec, rows, at, cohorts) {
 function chart(spec, rows, at, measure) {
   const x = at(spec.dimensions[0].column), y = at(measure.column);
   const series = spec.series ? at(spec.series.column) : -1;
-  const xs = [...new Set(rows.map((r) => r[x]))];
-  const keys = series < 0 ? [null] : [...new Set(rows.map((r) => r[series]))];
-  const values = rows.map((r) => r[y]).filter((v) => v !== null);
+  // A line has no place for a row without an x value; the table still lists it.
+  const plotted = spec.type === "line" ? rows.filter((r) => r[x] !== null) : rows;
+  const xs = [...new Set(plotted.map((r) => r[x]))];
+  const keys = series < 0 ? [null] : [...new Set(plotted.map((r) => r[series]))];
+  const values = plotted.map((r) => r[y]).filter((v) => v !== null);
   const low = Math.min(0, ...values), high = Math.max(0, ...values);
   const height = (v) => TOP + PLOT * (1 - (v - low) / (high - low || 1));
   const slot = (WIDTH - 2 * LEFT) / xs.length;
@@ -80,7 +87,7 @@ function chart(spec, rows, at, measure) {
   keys.forEach((key, k) => {
     const color = COLORS[k % COLORS.length];
     let path = "", pen = "M";
-    for (const row of rows.filter((r) => series < 0 || r[series] === key)) {
+    for (const row of plotted.filter((r) => series < 0 || r[series] === key)) {
       const value = row[y];
       if (value === null) { pen = "M"; continue; }
       const index = xs.indexOf(row[x]);
@@ -129,6 +136,9 @@ export function details(view) {
     ["Metrics", d.metrics.map((m) => `${m.name} = ${metric(m)}`)],
     ["Filters", d.filters.map((f) => `${field(f.field)} ${f.op} ${JSON.stringify(f.value)}`)],
     ["Grouping", d.dimensions.map((g) => field(g.field) + (g.bucket === "none" ? "" : ` by ${g.bucket}`))],
+    ["Comparison", d.comparison ? [d.comparison.left, d.comparison.right].map((c) =>
+      `${c.label}: ${c.filters.map((f) => `${field(f.field)} ${f.op} ${JSON.stringify(f.value)}`)
+        .join(" and ") || "all rows"}`) : []],
     ["Source tables", d.source_tables],
     ["Parent lineage", d.lineage.map((p) => p.title)],
   ];
